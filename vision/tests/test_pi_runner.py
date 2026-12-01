@@ -166,7 +166,7 @@ class PiRunnerTests(unittest.TestCase):
         simulated = StackLights(active_low=True)  # Never claim hardware in this test.
         with patch.object(self.runner, "StackLights", return_value=simulated) as lights:
             summary, metadata, _, _ = self.run_trial("--headless", "--gpio", "--gpio-active-low")
-        lights.assert_called_once_with(enabled=True, chip=None, active_low=True)
+        lights.assert_called_once_with(enabled=True, chip=None, active_low=True, pulse_seconds=2.0)
         self.assertTrue(metadata["stack_lights"]["active_low"])
         self.assertFalse(metadata["stack_lights"]["active_high"])
         self.assertEqual(summary["final"]["counts"]["red"], 1)
@@ -277,6 +277,29 @@ class PiRunnerTests(unittest.TestCase):
                     self.runner.main(["--backend", "onnx", "--calibrate", *options])
                 camera.assert_not_called()
                 model.assert_not_called()
+
+    def test_finish_freezes_defect_controls_then_next_box_resets(self):
+        """Finish records FAIL once; silence retains it and N begins a separate carton."""
+        keys = [255, 255, ord("f"), ord("b"), ord("n"), 255, 255, ord("q")]
+        with patch.object(self.runner.cv2, "waitKey", side_effect=keys):
+            # run_trial supplies the usual waitKey fixture; patch the actual
+            # entry point to preserve this test's explicit operator sequence.
+            original = self.runner.main
+
+            def run_with_keys(arguments):
+                """Install keys within the fixture's camera-free command invocation."""
+                with patch.object(self.runner.cv2, "waitKey", side_effect=keys):
+                    original(arguments)
+
+            with patch.object(self.runner, "main", side_effect=run_with_keys):
+                summary, metadata, rows, shows = self.run_trial("--preview-fps", "0")
+        folder = next((self.root / "output").iterdir())
+        events = json.loads((folder / "pack-events.json").read_text())
+        finished = [event for event in events if event["kind"] == "box_finished"]
+        self.assertEqual([event["status"] for event in finished], ["FAIL"])
+        self.assertEqual(finished[0]["counts"]["red"], 1)
+        self.assertEqual(summary["final"]["box"], 2)
+        self.assertEqual(summary["final"]["counts"]["red"], 1)
 
 
 if __name__ == "__main__":

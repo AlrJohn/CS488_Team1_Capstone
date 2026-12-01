@@ -90,3 +90,11 @@ Windows records images through a bounded background writer and encodes timed MP4
 Hailo inference is one part of total latency. The Pi CPU still decodes masks, calculates HSV votes, associates identities and draws/saves. Camera-reported FPS is separate from actual capture delivery and processed FPS. Host timing excludes sensor exposure and existing driver queue age. See [validation](validation.md) for the measured modes rather than treating a TOPS rating as application FPS.
 
 `--probe-camera` measures camera delivery without model loading, GUI, GPIO or image saving. Normal-run read intervals are limited by the processing loop, so they are not an independent camera benchmark. Metadata records the checkout entry point and loaded settings. `--config-dir` selects a station's three JSON files without copying or overwriting them.
+
+## Registered colors and final results, December 1
+
+The color JSON supplies the shared registry. Settings validates its names and separate hue ranges; sampling, physical-instance memory, ROI admission and the ledger use that same list. Recipes keep a zero target for unused registered colors so an unexpected can cannot disappear from the comparison. The HMI builds its recipe/count tables from the registry. History keeps complete expected/observed maps alongside the older RGB columns.
+
+The touchscreen calibration engine reuses model ownership and the shared CalibrationSession while leaving pack counts empty. The camera-only probe precedes inference. Each calibration click identifies its displayed frame, with a bounded frame/mask cache preventing a newer image from replacing the selected patch. Collection and fresh verification are separate phases; only a passing saved profile becomes the UI's remembered selection. Explicit CLI color paths take priority.
+
+Finish Box freezes the worker and saves its final snapshot before queuing a final indicator command. StackLights holds PASS/FAIL/REVIEW independently of ordinary pause updates. FAIL starts a monotonic buzzer deadline on BCM4; the worker services it while paused, with no two-second sleep. New Box clears the held indication, and cleanup writes all four outputs off before releasing them. See the [operator guide and file map](pi-color-and-alarm-guide.md).

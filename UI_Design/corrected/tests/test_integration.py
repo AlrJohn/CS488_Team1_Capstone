@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from unittest.mock import Mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import cv2
@@ -77,7 +78,27 @@ class FakeLights:
         self.options = options
         self.state = "off"
         self.closed = False
+        self.final_result = None
+        self.buzzer = False
         self.instances.append(self)
+
+    def service(self):
+        """Keep fake time independent of real GPIO."""
+
+    def reset(self):
+        """Reset the fake saved indication for the next box."""
+        self.final_result = None
+        self.state = "yellow"
+
+    def finish(self, status):
+        """Record the final output decision for assertions."""
+        self.final_result = status
+        self.state = "green" if status == "PASS" else "red"
+        self.buzzer = status == "FAIL"
+
+    def silence(self):
+        """Stop fake sound without changing the held light or result."""
+        self.buzzer = False
 
     def __enter__(self):
         """Return the fake resource for a context-managed test."""
@@ -410,6 +431,7 @@ def test_qt_pages_load_and_finish_saves_worker_snapshot(app, tmp_path, monkeypat
             recipe=dict(hmi.config),
             reviews=[],
         )
+        hmi.camera = Mock()
         hmi.on_worker_command(
             "finish", dict(counts=dict(hmi.config), metadata=metadata, active=False)
         )

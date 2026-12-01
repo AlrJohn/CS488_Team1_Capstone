@@ -8,7 +8,9 @@ import math
 import json
 from pathlib import Path
 
-COLORS = ("red", "green", "blue")
+from .color_registry import DEFAULT_COLORS, color_names
+
+COLORS = DEFAULT_COLORS
 
 
 @dataclass
@@ -86,13 +88,14 @@ class Settings:
     @classmethod
     def from_dict(cls, data):
         """Validate an in-memory profile, including a proposed calibration."""
-        if set(data["colors"]) != set(COLORS):
-            raise ValueError("Provide red, green and blue HSV ranges.")
+        names = color_names(data["colors"])
+        if tuple(data["colors"]) != names:
+            raise ValueError("Saved color identifiers must use lowercase names with underscores.")
         if type(data["rotate_180"]) is not bool:
             raise ValueError("rotate_180 must be true or false.")
         ranges = {}
         previous = set()
-        for name in COLORS:
+        for name in names:
             value = ColorRange(**data["colors"][name])
             if any(type(v) is not int for v in vars(value).values()) or not (
                 0 <= value.hue <= 179

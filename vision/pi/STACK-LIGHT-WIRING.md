@@ -18,22 +18,22 @@ Count the screws down the entire right-hand column, starting with 1 at the very 
 | 8 | K3 COM | Fused +24 V branch |
 | 9 | K3 NO | Green lamp wire |
 | 10 | K4 NC | Empty |
-| 11 | K4 COM | Empty |
-| 12 | K4 NO | Empty |
+| 11 | K4 COM | Fused +24 V branch |
+| 12 | K4 NO | Purple buzzer wire |
 
-With power disconnected and no load wires attached, the first group's contact check is continuity between 2 and 1, and an open circuit between 2 and 3. Repeat the same pattern for the other groups. Check the printed symbols/measurements if a board differs; do not energize a mismatched pinout. Use a suitable distribution connector to split the fused +24 V feed into three branches, one for each COM. Loosen a terminal screw, insert its stripped conductor in that terminal's wire-entry opening, and tighten to the connector's specification; leave no exposed strands and check that the wire is held securely.
+With power disconnected and no load wires attached, the first group's contact check is continuity between 2 and 1, and an open circuit between 2 and 3. Repeat the same pattern for the other groups. Check the printed symbols/measurements if a board differs; do not energize a mismatched pinout. Use a suitable distribution connector to split the fused +24 V feed into four branches, one for each COM. Loosen a terminal screw, insert its stripped conductor in that terminal's wire-entry opening, and tighten to the connector's specification; leave no exposed strands and check that the wire is held securely.
 
 The [other team's model](https://sites.google.com/view/stacklightelectricitycontrol/full-page-embed) uses positive-side switching and a negative lamp return. This plan follows that common-negative arrangement. The lamp sheet identifies gray as common but does not mark DC polarity: verify common-negative operation with the supplier or a lab technician's protected bench setup before final assembly. The model's displayed currents are simulated, not measurements of our hardware.
 
-The reference assigns green to GPIO17 and red to GPIO22. Our program uses **red GPIO17, yellow GPIO27, green GPIO22**. These tables match our program. K4 and the purple buzzer wire stay unused.
+The reference assigns green to GPIO17 and red to GPIO22. Our program uses **red GPIO17, yellow GPIO27, green GPIO22**. These tables match our program. K4 now controls the purple buzzer wire through GPIO4 / physical pin 7. The confirmed control input is active-low.
 
 ## Preparation
 
 Unplug both Pi power and the Keyence mains supply before adding or changing wires. The exposed L, N and protective-earth terminals are the mains side: a lab technician should fit/check its mains cable, earthing, strain relief and terminal protection before energizing it. The connections below concern only the DC output and controller.
 
-Use insulated leads, secure screw terminals/distribution block, a multimeter, three 10 kΩ input pull-ups, and a DC-rated inline fuse/holder selected for the lamp current and the smallest wire's rating. Keep the Pi on its normal USB-C supply. The Keyence protective-earth terminal is different from its negative DC output. Never feed 24 V into the Pi or the relay's small control pins.
+Use insulated leads, secure screw terminals/distribution block, a multimeter, four 10 kΩ input pull-ups, and a DC-rated inline fuse/holder selected for the lamp current and the smallest wire's rating. Keep the Pi on its normal USB-C supply. The Keyence protective-earth terminal is different from its negative DC output. Never feed 24 V into the Pi or the relay's small control pins.
 
-The [annotated Keyence photograph](KEYENCE-POWER-SUPPLY-PHOTO.png) identifies its five screws with the display upright and the terminal column on the right. From top to bottom: **1 positive 24 V DC output**, **2 negative DC output**, **3 protective earth**, **4 mains neutral N**, **5 mains live L**. The first output goes through the DC fuse/distribution connector to relay COM screws 2, 5 and 8; the second goes to the lamp gray common in the common-negative arrangement above. The bottom three belong to a properly installed grounded 100–240 V AC input. Have a lab technician select and fit the mains cord, earth, strain relief and enclosure; the photo does not establish any particular cord's conductor colors. See the [manufacturer's MS2-series manual](https://www.artisantg.com/info/Keyence_MS2_H50_Manual_2021914121847.pdf) for installation requirements.
+The [annotated Keyence photograph](KEYENCE-POWER-SUPPLY-PHOTO.png) identifies its five screws with the display upright and the terminal column on the right. From top to bottom: **1 positive 24 V DC output**, **2 negative DC output**, **3 protective earth**, **4 mains neutral N**, **5 mains live L**. The first output goes through the DC fuse/distribution connector to relay COM screws 2, 5, 8 and 11; the second goes to the lamp gray common in the common-negative arrangement above. The bottom three belong to a properly installed grounded 100–240 V AC input. Have a lab technician select and fit the mains cord, earth, strain relief and enclosure; the photo does not establish any particular cord's conductor colors. See the [manufacturer's MS2-series manual](https://www.artisantg.com/info/Keyence_MS2_H50_Manual_2021914121847.pdf) for installation requirements.
 
 ## 1. Separate 3.3 V inputs from 5 V relay coils
 
@@ -53,11 +53,11 @@ The [Handson guide for this module design](https://www.handsontec.com/dataspecs/
 
 ## 2. Relay-only check
 
-Leave GPIO17/27/22 and all 24 V contact wiring disconnected. Add a **10 kΩ resistor from each IN1, IN2 and IN3 to 3.3 V VCC**. Tie unused IN4 directly to that VCC. These connections hold inputs off when no GPIO drives them.
+Leave GPIO17/27/22/4 and all 24 V contact wiring disconnected. Add a **10 kΩ resistor from each IN1, IN2, IN3 and IN4 to 3.3 V VCC**. IN4 must not remain directly tied to VCC when GPIO4 is connected. These connections hold inputs off when no GPIO drives them.
 
 Power the Pi/control board. Measure about 3.3 V between VCC/GND and about 5 V between JD-VCC/GND. Each IN-to-GND must stay at or below 3.3 V before connecting a Pi signal. Relays should be off with the inputs pulled high.
 
-Temporarily connect IN1 to board GND with an insulated jumper: K1 should click on. Remove it: the pull-up should turn K1 off. Repeat IN2/K2 and IN3/K3 several times. An indicator LED alone does not establish contact closure.
+Temporarily connect IN1 to board GND with an insulated jumper: K1 should click on. Remove it: the pull-up should turn K1 off. Repeat IN2/K2, IN3/K3 and IN4/K4 several times. An indicator LED alone does not establish contact closure.
 
 Identify COM/NO with the printed switch symbol and a multimeter. In the pictured board COM is the center screw of each three-terminal group. The correct NO outside screw has no continuity to COM with the coil off, and continuity when energized. For this continuity test the contact circuit must have no 24 V or other load supply attached; only the coil/control supply may be on. Leave the other outside screw, NC, unused. Do not copy the illustration's terminal positions onto a rotated physical board.
 
@@ -65,15 +65,16 @@ If a channel fails to switch firmly/repeatedly or an input exceeds 3.3 V, keep t
 
 ## 3. Connect GPIO signals after that check passes
 
-Power off before connecting. Retain the pull-ups and IN4-to-VCC connection; remove old bare LEDs from these GPIO outputs.
+Power off before connecting. Retain all four pull-ups; remove any old direct IN4-to-VCC jumper before connecting GPIO4; remove old bare LEDs from these GPIO outputs.
 
 | Pi physical pin | BCM GPIO | Relay input | Light |
 | --- | --- | --- | --- |
 | 11 | 17 | IN1 / K1 | Red |
 | 13 | 27 | IN2 / K2 | Yellow/amber |
 | 15 | 22 | IN3 / K3 | Green |
+| 7 | 4 | IN4 / K4 | Buzzer |
 
-A LOW input should activate a relay and HIGH should release it. Use `--gpio-active-low`. The software starts all three outputs HIGH/off, then pulls only the selected channel LOW. External pull-ups provide an off bias when GPIOs are released; releasing GPIOs is not a power switch.
+A LOW input should activate a relay and HIGH should release it. Use `--gpio-active-low`. The software starts all four outputs HIGH/off, then pulls the selected light LOW and independently controls the buzzer channel. External pull-ups provide an off bias when GPIOs are released; releasing GPIOs is not a power switch.
 
 ## 4. Connect the 24 V lamp circuit
 
@@ -81,13 +82,13 @@ Power everything off. Following the common-negative reference arrangement:
 
 | Connection | Destination |
 | --- | --- |
-| Keyence DC `+` | Inline fuse, then branch to K1 COM, K2 COM and K3 COM |
+| Keyence DC `+` | Inline fuse, then branch to K1 COM, K2 COM, K3 COM and K4 COM |
 | K1 NO | Lamp red wire |
 | K2 NO | Lamp amber/orange wire; the cable appears yellow |
 | K3 NO | Lamp green wire |
 | Keyence DC `−` | Lamp gray common wire |
-| Purple buzzer wire | Individually insulated and disconnected |
-| K1–K3 NC and all K4 contacts | Unused |
+| K4 NO | Purple buzzer wire |
+| K1–K4 NC | Unused |
 
 The label confirms 24 V operation, but the sheet does not print DC polarity. Have common-negative operation checked before final assembly; failure to light is not a reason to try arbitrary power wires or connect the lamp to mains.
 
@@ -116,3 +117,9 @@ Replace the profile filename and retain any existing `--config-dir`, view or run
 `--gpio` alone retains active-high operation for bare LEDs/non-inverting interfaces. The new option changes polarity, not voltage. `stack_lights.py` uses libgpiod's active-low setting so initial/final logical INACTIVE means physical HIGH, and records the chosen polarity in metadata. Normal exit and handled errors request all off before release; a frozen process, broken wire or power failure is not independently monitored.
 
 References: [Pi GPIO/header](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio), [Keyence specifications](https://www.keyence.com/products/controls/other-controls/ms2/models/ms2-h100/), [module design guide](https://www.handsontec.com/dataspecs/4Ch-relay.pdf), [libgpiod line settings](https://kernel.googlesource.com/pub/scm/libs/libgpiod/libgpiod/+/9d8940f38f6e858073e7f144664ec99061c71831/bindings/python/gpiod/line_settings.py), supplied lamp instruction sheet and hardware photographs.
+
+## Failed-box alarm
+
+The December 1 program uses K4 for the buzzer. Final FAIL holds red and sounds a two-second pulse; REVIEW holds red without sound. Silence ends the pulse without changing counts or the result. Start Next Box clears the held indication. The duration is set in `runtime.json` under `indicators.buzzer_pulse_seconds`, with `--buzzer-seconds` as a session override. Stop and cleanup switch all four outputs off.
+
+After confirming the wiring, close the counter and run `python vision/pi/check_lights.py --gpio-active-low --buzzer --seconds 2`. This explicitly drives red and the buzzer, then releases all outputs. Follow with a failed-box trial in the actual UI; the isolated cycle does not check the Finish Box workflow. See the [operator guide](../docs/pi-color-and-alarm-guide.md).

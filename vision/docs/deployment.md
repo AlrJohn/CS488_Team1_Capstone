@@ -84,3 +84,7 @@ The [Windows guide](../windows/README.md) covers GPU selection, ROI setup, defec
 For source changes, use the [PC-to-GitHub-to-Pi update procedure](../pi/UPDATING.md). Preserve Pi-only edits and station profiles before pulling. Run the software checks, verify model identities, and then repeat a known pack and defect-removal test on the Pi.
 
 Ordinary Python, HSV, ROI and UI changes do not require recompilation. New weights or network dimensions do. The [model tools guide](../tools/README.md) covers training, raw-head ONNX export, training-only calibration and Hailo compilation. Keep training, validation and test pickup sequences separate. Replace a selected model only after comparing masks, colors, identities and complete carton events.
+
+## Color/alarm update
+
+The December 1 code update uses the existing dependency files and models. Keep Pi-local profiles and station edits when pulling. The [update guide](pi-color-and-alarm-guide.md) covers the fourth relay, pulse setting, dynamic recipes, saved profile selection and the first Yellow trial. The UI saves local profiles under `vision/configs/local/color-profiles/` and the chosen path under `UI_Design/corrected/local/station_state.json`; these files stay off Git.

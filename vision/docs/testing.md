@@ -15,7 +15,7 @@ These tests cover mask-limited color sampling, touching versus duplicate masks, 
 
 Color tests compare the original check's labels, sampled-pixel counts, votes, coverage, dominance and failure reasons with the full-image calculation while the side fallback is disabled. Cases include hue wrap, image edges, hand-shaped holes, empty/small masks and 0/255 masks. Side-fallback cases cover white centers with narrow red/green/blue strips, one visible side, conflicting sides, small colored patches, background exclusion, glare and rim exclusion, plus the disable control. A Pi pipeline check verifies that recovered side color still needs two observations before counting. Camera tests use a simulated device whose reported FPS differs from delivery. Runner tests verify station settings, cleanup and continued analysis/counting while GUI draws are skipped. These checks do not establish hardware frame rates.
 
-The optional Pi indicator tests use fake outputs to check status mapping, atomic three-line commands, exclusive access and shutdown cleanup. They never drive GPIO. After wiring the LEDs, follow the separate [GPIO cycle and camera checks](../pi/GPIO-WIRING.md).
+The optional Pi indicator tests use fake outputs to check status mapping, atomic four-line commands, exclusive access and shutdown cleanup. They never drive GPIO. After wiring the LEDs, follow the separate [GPIO cycle and camera checks](../pi/GPIO-WIRING.md).
 
 Ordinary color-limit tests load edited JSON and show that each `interior_sampling` value changes acceptance independently. They also check invalid limits and older profiles without the section. The Pi pipeline has an additional check that a JSON pixel limit affects the actual count decision, with the side fallback disabled to isolate the ordinary check.
 
@@ -42,6 +42,10 @@ This cleanup was checked with Python 3.12.10, NumPy 2.5.2, OpenCV 5.0.0 and PySi
 The coverage run observed **68.0% of executable statements and 53.6% of branches** across the maintained application, including hardware/build paths. Third-party tracker source, tests and private runs are excluded. The [function inventory](function-coverage.csv) identifies all 228 explicit functions/methods in that scope and records executed statements and missing branches. It records execution, not a guarantee that every function has a dedicated unit test. The Qt integration test runs the worker in a native QThread, which this coverage run does not trace; its row therefore understates execution.
 
 Full function coverage remains open. Priorities include the workstation runner/model adapter, Hailo/ONNX resource setup, training/export/compiler entry points and remaining history/navigation/error branches. Test the model adapters against controlled outputs and the HMI actions against expected ledger results, then perform the separate hardware tests below. The selected model hashes also pass `verify_models.py`.
+
+## December 1 update
+
+The [December 1 report](release-tests-2026-12-01.md) records the current suite, broad-scope coverage and requirement mapping. The November 13 results above remain the historical baseline. New cases cover registered colors, fresh verification, profile reuse, unexpected colors, defect/Undo, complete history/export, failed-box alarms and output cleanup. Deterministic worker-loop checks now trace the command paths alongside the existing native QThread test.
 
 ## Controlled camera sequence
 

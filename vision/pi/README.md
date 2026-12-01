@@ -4,6 +4,8 @@ This runtime is for a Pi 5 with the **AI HAT+ 26 TOPS, Hailo-8**. It uses the co
 
 The current deployed pilot was checked on Ubuntu 26.04 ARM64 with official HailoRT, PCIe driver and firmware **4.24.0**, plus an isolated Python **3.12.15** environment. Those versions describe our checked stack, not a requirement to replace a working OS. Hailo-8L and Hailo-10 are different compilation targets.
 
+See the [color setup and failed-box alarm guide](../docs/pi-color-and-alarm-guide.md) for the touchscreen, new Yellow registration, saved profiles and the fourth relay.
+
 ## Prepare the Pi
 
 The supported source is this repository's `vision/pi/run.py`, with shared processing in `vision/common/`. Old pilot folders are backups, not the current application. See [updating from the PC and preserving campus changes](UPDATING.md) before the first pull on a Pi with local edits.

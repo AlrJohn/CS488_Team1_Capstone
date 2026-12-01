@@ -11,6 +11,8 @@ We use three separate LEDs to display the same decision as the Pi preview. GPIO 
 | Red | A review warning or any color above its target |
 | All off | GPIO disabled, application exited, or no indicator power |
 
+The shared driver also reserves BCM4 for the relay buzzer; leave it disconnected in this bare-LED setup and do not connect a buzzer directly to it. Final FAIL uses red plus a short pulse on that fourth output. The relay circuit is documented separately.
+
 The lights describe the current box. Green still relies on our assumption that admitted cans go into the carton. A left-side defect removal can change green back to yellow. An extra can can change it to red. **N** immediately returns to yellow for the next box. **U** and **A** update the light from the resulting ledger decision; acknowledging a review does not fix an incorrect mix.
 
 ## Parts and exact wiring
@@ -72,11 +74,11 @@ Start the repository camera application with GPIO enabled and the station settin
 
 The station folder must contain `runtime.json`, `colors.json` and `view.json` calibrated for this mounting. Without `--config-dir`, the public examples are used.
 
-Yellow appears during model loading/setup. Click the preview and press **P** with an empty box/count area. Build the 12-pack; green appears when the existing ready rule passes. Press **N** for a new box or **Q** to save and quit. Outputs are set low and released on normal exit, Ctrl+C or a handled exception. Without `--gpio`, Python does not open pins or require the GPIO library. The application stops if requested GPIO access fails.
+Yellow appears during model loading/setup. Click the preview and press **P** with an empty box/count area. Build the 12-pack; green appears when the existing ready rule passes. Press **N** for a new box or **Q** to save and quit. Outputs are commanded off and released on normal exit, Ctrl+C or a handled exception. Without `--gpio`, Python does not open pins or require the GPIO library. The application stops if requested GPIO access fails.
 
 ## Code and troubleshooting
 
-`stack_lights.py` uses the official libgpiod v2 binding (`gpiod==2.5.0`). It requests three lines initially low, then updates them together with `set_values()` only when the selected color changes. `run.py` calls it after the pipeline returns a pack decision and after manual controls change that decision. Metadata records the pin mapping/controller; observation rows record the commanded light. This field is not electrical readback or proof an LED is connected.
+`stack_lights.py` uses the official libgpiod v2 binding (`gpiod==2.5.0`). It requests four lines initially off (three lights plus BCM4 buzzer), then updates them together with `set_values()` when a light or buzzer state changes. `run.py` calls it after the pipeline returns a pack decision and after manual controls change that decision. Metadata records the pin mapping/controller; observation rows record the commanded light. This field is not electrical readback or proof an LED is connected.
 
 `check_lights.py` provides the read-only check and explicit cycle. `tests/test_stack_lights.py` checks recipe status, defects, reviews, reset and cleanup with fake outputs. This uses the Linux GPIO character device interface supported by Pi 5 rather than the older RPi.GPIO library.
 

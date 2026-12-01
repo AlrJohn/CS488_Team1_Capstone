@@ -55,3 +55,7 @@ We keep raw videos, trial images, per-frame logs, datasets, calibration tensors,
 Our example geometry comes from a controlled setup and must be checked against your camera. Before counting, keep waiting stock outside the count area and confirm that complete labels remain visible through the lift. The latest Pi trial counted twelve cans correctly as six pairs. Four-can pickups, defect removal, sustained operation and the production environment still need their own checks.
 
 See [what is published and what stays local](docs/publication.md), the [coding standard](docs/coding-conventions.md), [deployment checklist](docs/deployment.md), [Module 3 development checklist](docs/module-3.md) and retained [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## New colors and failed-box alarm
+
+The Pi terminal and touchscreen now use a shared registered-color list. The touchscreen can add and verify Yellow, save the profile, select a matching recipe and preserve its quantities in history/export. Final FAIL holds red and pulses the GPIO4 relay buzzer. Start with the [operator guide and file map](docs/pi-color-and-alarm-guide.md), then use the [December 1 test report](docs/release-tests-2026-12-01.md) for the automated results and planned physical Pi checks.

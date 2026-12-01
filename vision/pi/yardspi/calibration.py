@@ -11,7 +11,6 @@ import numpy as np
 
 from common.color_analysis import sample_colors
 from common.color_calibration import (
-    COLORS,
     Verification,
     collect_pixels,
     fit_profile,
@@ -21,6 +20,7 @@ from common.color_calibration import (
 from common.geometry import restore_view
 from common.instance_memory import context_area
 from common.settings import Settings
+from common.color_registry import color_id, color_bgr, display_name
 from .camera import measure_delivery
 
 WINDOW = "Yards color setup"
@@ -39,19 +39,38 @@ class CalibrationSession:
         """Prepare live collection, verification and camera-rate measurement state."""
         self.base, self.policy = base, policy
         self.original_settings = Settings.from_dict(base)
-        self.samples = {name: [] for name in COLORS}
+        self.colors = tuple(self.original_settings.colors)
+        self.samples = {name: [] for name in self.colors}
         self.seeds, self.verification, self.attempts = {}, {}, []
         self.profile, self.settings, self.fit_report = None, None, {}
-        self.phase, self.target, self.active = "collect", "red", None
+        self.phase, self.target, self.active = "collect", self.colors[0], None
         self.started, self.last_sample = 0.0, float("-inf")
-        self.message = "Show one RED can in the yellow area, then click its colored label."
+        self.message = "Show one " + self.target.upper() + " can, then click its colored label."
+
+    def register_color(self, name):
+        """Add an unverified color to this setup session, without saving it yet.
+
+        Existing calibrated ranges remain available for comparison. The new name
+        becomes usable by inspection only after collection, fitting and fresh
+        verification have passed for every color and a profile is saved.
+        """
+        name = color_id(name)
+        if self.active or self.phase != "collect":
+            raise ValueError("Finish or recollect the current setup before adding a color.")
+        if name in self.colors:
+            raise ValueError("That color is already registered. Select it to recalibrate it.")
+        self.samples[name] = []
+        self.colors = tuple(self.samples)
+        self.target = name
+        self.profile, self.settings, self.verification = None, None, {}
+        self.message = "Show one " + name.upper() + " can, then select its colored label."
 
     def can_save(self):
         """Allow saving only when the fitted profile has passed all colors."""
         return (
             self.profile is not None
             and not self.active
-            and set(self.verification) == set(COLORS)
+            and set(self.verification) == set(self.colors)
             and all(item.summary()["passed"] for item in self.verification.values())
         )
 
@@ -74,7 +93,7 @@ class CalibrationSession:
             return "cancel"
         if self.active:
             raise ValueError("Finish this short capture first, or quit to cancel.")
-        if name in COLORS:
+        if name in self.colors:
             self.target = name
             self.message = (
                 "Click a colored label patch, then Collect."
@@ -92,12 +111,14 @@ class CalibrationSession:
             profile, report = fit_profile(self.base, self.samples, self.seeds, self.policy)
             self.profile, self.fit_report = profile, report
             self.settings = Settings.from_dict(profile)
-            self.phase, self.target, self.verification = "verify", "red", {}
-            self.message = "Profile fitted. Show RED again with NEW movements; press Verify."
+            self.phase, self.target, self.verification = "verify", self.colors[0], {}
+            self.message = (
+                "Profile fitted. Show " + self.target.upper() + " with NEW movements; press Verify."
+            )
         elif name == "verify":
             if self.phase != "verify" or self.settings is None:
-                raise ValueError("Collect all three colors and Fit first.")
-            self.verification[self.target] = Verification(self.target, self.policy)
+                raise ValueError("Collect every registered color and Fit first.")
+            self.verification[self.target] = Verification(self.target, self.policy, self.colors)
             self.active = "verify"
             self.started, self.last_sample = now, float("-inf")
             self.message = (
@@ -115,7 +136,9 @@ class CalibrationSession:
             )
         elif name == "save":
             if not self.can_save():
-                raise ValueError("Pass fresh verification for red, green and blue before saving.")
+                raise ValueError(
+                    "Pass fresh verification for every registered color before saving."
+                )
             return "save"
         return None
 
@@ -169,9 +192,10 @@ def buttons(session):
     """Return visible button bounds and enabled states for rendering and clicks."""
     idle = not session.active
     definitions = [
-        ("red", "1: Red", idle),
-        ("green", "2: Green", idle),
-        ("blue", "3: Blue", idle),
+        *(
+            (name, f"{index + 1}: {display_name(name)}", idle)
+            for index, name in enumerate(session.colors)
+        ),
         (
             "collect",
             "C: Collect",
@@ -183,7 +207,8 @@ def buttons(session):
             idle
             and session.phase == "collect"
             and all(
-                len(session.samples[name]) >= session.policy.collection_frames for name in COLORS
+                len(session.samples[name]) >= session.policy.collection_frames
+                for name in session.colors
             ),
         ),
         ("verify", "V: Verify", idle and session.phase == "verify"),
@@ -211,7 +236,8 @@ def _text(canvas, message, y, size=0.60):
 
 def draw_screen(frame, roi, origin, mask, session, stats):
     """Draw touch-sized buttons and return the camera-to-preview transform."""
-    canvas = np.full((860, 1280, 3), 24, np.uint8)
+    canvas_height = max(860, 760 + ((len(session.colors) + 12) // 7) * 49)
+    canvas = np.full((canvas_height, 1280, 3), 24, np.uint8)
     _text(
         canvas,
         "Yards color setup | " + session.phase.upper() + " | selected: " + session.target.upper(),
@@ -221,7 +247,7 @@ def draw_screen(frame, roi, origin, mask, session, stats):
     hint = (
         "Show one can. Select its color, click a COLORED patch, then Collect. Turn it slowly."
         if session.phase == "collect"
-        else "Use fresh movements for each color. Verify all three before Save & Test."
+        else "Use fresh movements for each color. Verify every registered color before Save & Test."
     )
     _text(canvas, hint, 58)
     _text(
@@ -231,10 +257,10 @@ def draw_screen(frame, roi, origin, mask, session, stats):
     )
     progress = "Samples: " + " | ".join(
         f"{name.upper()} {len(session.samples[name])}/{session.policy.collection_frames}"
-        for name in COLORS
+        for name in session.colors
     )
     verified = []
-    for name in COLORS:
+    for name in session.colors:
         result = session.verification[name].summary() if name in session.verification else None
         state = (
             ("PASS" if result["passed"] else f"{result['correct']}/{result['total']}")
@@ -270,7 +296,7 @@ def draw_screen(frame, roi, origin, mask, session, stats):
         bx, by, bw, bh = button["bounds"]
         color = (80, 85, 90) if button["enabled"] else (42, 42, 42)
         if button["action"] == session.target:
-            color = PALETTE[session.target]
+            color = color_bgr(session.target, (session.profile or session.base)["colors"])
         cv2.rectangle(canvas, (bx, by), (bx + bw, by + bh), color, -1)
         cv2.putText(
             canvas,
@@ -307,6 +333,7 @@ def configure_camera(
     camera_info=None,
     already_oriented=False,
     preview_fps=10.0,
+    register_colors=(),
 ):
     """Run live setup; return a new verified profile path or None on cancel.
 
@@ -314,6 +341,8 @@ def configure_camera(
     here. The same open resources can be used by the counter after setup.
     """
     session = CalibrationSession(base, policy)
+    for name in register_colors:
+        session.register_color(name)
     clicks, shown = [], None
 
     def clicked(event, x, y, flags, parameter):
@@ -335,13 +364,13 @@ def configure_camera(
         delivery.update(model_loaded=True, inference_during_measurement=False)
         camera_fps = delivery.get("delivered_fps") or 0.0
         session.message = (
-            "Show one RED can in the yellow area. Click its colored label, then Collect."
+            "Show one "
+            + session.target.upper()
+            + " can in the yellow area. Click its colored label, then Collect."
         )
         last_draw, stamps = float("-inf"), []
         shortcuts = {
-            ord("1"): "red",
-            ord("2"): "green",
-            ord("3"): "blue",
+            **{ord(str(index + 1)): name for index, name in enumerate(session.colors[:9])},
             ord("c"): "collect",
             ord("f"): "fit",
             ord("v"): "verify",

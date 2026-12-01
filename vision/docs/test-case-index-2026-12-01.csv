@@ -1,0 +1,170 @@
+test_id,requirement_numbers,method,test_definition,status
+SW-001,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_onnx_nchw_normalization_and_shape_rejection,Passed 2026-12-01
+SW-002,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[None],Passed 2026-12-01
+SW-003,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[groups],Passed 2026-12-01
+SW-004,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[shape],Passed 2026-12-01
+SW-005,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[identity],Passed 2026-12-01
+SW-006,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[contract],Passed 2026-12-01
+SW-007,1.4.12 (supporting tooling),Automated software check,vision/tests/test_backend_contracts.py::test_hailo_nhwc_range_and_all_resource_cleanup[stream],Passed 2026-12-01
+SW-008,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_prepare_calibration_pixels_hash_and_overwrite_guard,Passed 2026-12-01
+SW-009,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_model_identity_verification_preserves_baseline,Passed 2026-12-01
+SW-010,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_compiler_platform_contract_manifest_and_checksums,Passed 2026-12-01
+SW-011,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_export_metadata_and_no_overwrite,Passed 2026-12-01
+SW-012,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_training_split_and_candidate_protection,Passed 2026-12-01
+SW-013,1.4.12 (supporting tooling),Automated software check,vision/tests/test_build_contracts.py::test_restricted_loading_and_raw_head_hook_order,Passed 2026-12-01
+SW-014,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_blank_camera_is_released_instead_of_accepted,Passed 2026-12-01
+SW-015,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_camera_and_file_sources_use_the_expected_capture_options,Passed 2026-12-01
+SW-016,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_encoder_uses_the_bundled_ffmpeg_path,Passed 2026-12-01
+SW-017,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_orientation_sidecar_prevents_a_second_rotation,Passed 2026-12-01
+SW-018,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_recording_failure_keeps_source_evidence_and_error_summary,Passed 2026-12-01
+SW-019,1.4.7; 1.4.12,Automated software check,vision/tests/test_camera_recording.py::CameraRecordingTests::test_recording_retains_actual_images_times_and_final_summary,Passed 2026-12-01
+SW-020,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_collection_excludes_printing_and_background_and_is_bounded,Passed 2026-12-01
+SW-021,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_fit_handles_red_wrap_preserves_other_controls_and_does_not_mutate_base,Passed 2026-12-01
+SW-022,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_fit_requires_all_colors_and_rejects_similar_or_mislabeled_seeds,Passed 2026-12-01
+SW-023,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_old_profiles_get_explicit_effective_color_limits_when_fitted,Passed 2026-12-01
+SW-024,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_policy_is_json_controlled_and_rejects_invalid_limits,Passed 2026-12-01
+SW-025,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_saving_requires_all_verified_colors_and_never_overwrites_a_profile,Passed 2026-12-01
+SW-026,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_seed_rejects_white_and_pixels_outside_the_can,Passed 2026-12-01
+SW-027,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_color_calibration.py::ColorCalibrationTests::test_verification_counts_unknowns_and_wrong_colors_instead_of_skipping_them,Passed 2026-12-01
+SW-028,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::ColorSamplingTests::test_cropped_calculation_preserves_all_pixel_evidence,Passed 2026-12-01
+SW-029,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::ColorSamplingTests::test_hue_wrap_and_lighting_limits_match_previous_behavior,Passed 2026-12-01
+SW-030,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::ColorSamplingTests::test_mixed_and_insufficient_label_pixels_keep_their_reasons,Passed 2026-12-01
+SW-031,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::ColorSamplingTests::test_no_detections_do_not_convert_the_image,Passed 2026-12-01
+SW-032,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::InteriorSamplingTests::test_invalid_ordinary_limits_are_rejected_when_loading_json,Passed 2026-12-01
+SW-033,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::InteriorSamplingTests::test_json_min_coverage_controls_ordinary_acceptance,Passed 2026-12-01
+SW-034,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::InteriorSamplingTests::test_json_min_dominance_controls_ordinary_acceptance,Passed 2026-12-01
+SW-035,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::InteriorSamplingTests::test_json_min_pixels_controls_ordinary_acceptance,Passed 2026-12-01
+SW-036,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::InteriorSamplingTests::test_older_color_files_keep_the_previous_ordinary_limits,Passed 2026-12-01
+SW-037,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_confirmed_interior_is_not_overridden,Passed 2026-12-01
+SW-038,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_conflicting_sides_stay_unknown,Passed 2026-12-01
+SW-039,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_glare_and_color_below_hsv_limits_are_not_forced_to_a_color,Passed 2026-12-01
+SW-040,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_mixed_interior_cannot_be_rescued_by_one_colored_side,Passed 2026-12-01
+SW-041,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_one_visible_colored_side_is_enough_with_a_white_opposite_side,Passed 2026-12-01
+SW-042,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_settings_accept_older_files_and_reject_invalid_side_controls,Passed 2026-12-01
+SW-043,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_side_fallback_can_be_disabled,Passed 2026-12-01
+SW-044,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_silver_rim_color_is_excluded_from_the_fallback,Passed 2026-12-01
+SW-045,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_small_colored_patch_does_not_pass_as_a_side_strip,Passed 2026-12-01
+SW-046,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_white_can_and_colored_background_remain_unknown,Passed 2026-12-01
+SW-047,1.0.6; 1.3.7,Automated software check,vision/tests/test_color_sampling.py::SideSamplingTests::test_white_center_with_two_narrow_sides_recovers_each_color,Passed 2026-12-01
+SW-048,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_gpio_discovery_busy_lines_wrong_chip_and_permissions,Passed 2026-12-01
+SW-049,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_invalid_defect_geometry_is_rejected[arguments0],Passed 2026-12-01
+SW-050,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_invalid_defect_geometry_is_rejected[arguments1],Passed 2026-12-01
+SW-051,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_invalid_defect_geometry_is_rejected[arguments2],Passed 2026-12-01
+SW-052,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_invalid_defect_geometry_is_rejected[arguments3],Passed 2026-12-01
+SW-053,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_new_color_defect_crossing_and_recovered_confirmation,Passed 2026-12-01
+SW-054,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_unknown_defect_and_identity_change_require_review,Passed 2026-12-01
+SW-055,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_presence_status_works_for_registered_colors[colors0-TARGET PATTERN CONFIRMED],Passed 2026-12-01
+SW-056,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_presence_status_works_for_registered_colors[colors1-TARGETS OBSERVED / REVIEW: UNKNOWN EXTRA],Passed 2026-12-01
+SW-057,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_presence_status_works_for_registered_colors[colors2-REVIEW: EXTRA COLORED CANDIDATE],Passed 2026-12-01
+SW-058,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_presence_status_works_for_registered_colors[colors3-WAIT: NEED MORE TARGET EVIDENCE],Passed 2026-12-01
+SW-059,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_ledger_rejects_invalid_transactions_without_changing_counts,Passed 2026-12-01
+SW-060,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_failure_paths.py::test_explicit_buzzer_check_uses_fail_pulse_and_releases,Passed 2026-12-01
+SW-061,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_geometry.py::GeometryTests::test_box_selection_retains_shape_and_detection_fields,Passed 2026-12-01
+SW-062,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_geometry.py::GeometryTests::test_letterbox_preserves_color_order_and_asymmetric_padding,Passed 2026-12-01
+SW-063,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_geometry.py::GeometryTests::test_normalized_roi_rejects_offscreen_and_tiny_regions,Passed 2026-12-01
+SW-064,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_ledger.py::LedgerTests::test_excess_removal_requests_review_and_acknowledgement_keeps_counts,Passed 2026-12-01
+SW-065,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_ledger.py::LedgerTests::test_invalid_recipes_events_and_times_are_rejected,Passed 2026-12-01
+SW-066,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_ledger.py::LedgerTests::test_repeated_pick_and_undo_cannot_readmit_the_same_event,Passed 2026-12-01
+SW-067,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_ledger.py::LedgerTests::test_review_resolution_and_new_box_do_not_leak_old_counts,Passed 2026-12-01
+SW-068,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_pi_calibration.py::PiCalibrationTests::test_collection_times_out_and_does_not_fit_an_empty_sample,Passed 2026-12-01
+SW-069,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_pi_calibration.py::PiCalibrationTests::test_complete_mouse_and_keyboard_setup_saves_a_loadable_profile,Passed 2026-12-01
+SW-070,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_pi_calibration.py::PiCalibrationTests::test_image_click_mapping_rejects_letterbox_and_accounts_for_context,Passed 2026-12-01
+SW-071,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_pi_calibration.py::PiCalibrationTests::test_missing_masks_count_as_unknown_in_fresh_verification,Passed 2026-12-01
+SW-072,1.3.1; 1.3.5-1.3.8,Automated software check,vision/tests/test_pi_calibration.py::PiCalibrationTests::test_recollect_invalidates_the_previous_candidate_and_all_verifications,Passed 2026-12-01
+SW-073,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_camera_settings_include_mjpeg_and_requested_dimensions,Passed 2026-12-01
+SW-074,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_delivery_uses_elapsed_reads_instead_of_reported_fps,Passed 2026-12-01
+SW-075,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_failed_open_releases_device,Passed 2026-12-01
+SW-076,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_invalid_camera_parameters_do_not_open_a_device,Passed 2026-12-01
+SW-077,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_probe_cli_does_not_load_hailo_or_open_gpio,Passed 2026-12-01
+SW-078,1.4.7; 1.4.12,Automated software check,vision/tests/test_pi_camera.py::PiCameraTests::test_probe_read_failure_is_reported,Passed 2026-12-01
+SW-079,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_decoding.py::PiDecodingTests::test_empty_and_one_can_predictions_match_across_layouts,Passed 2026-12-01
+SW-080,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_decoding.py::PiDecodingTests::test_layout_conversion_and_missing_or_duplicate_heads,Passed 2026-12-01
+SW-081,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_decoding.py::PiDecodingTests::test_native_mask_stays_inside_its_detection_box,Passed 2026-12-01
+SW-082,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_decoding.py::PiDecodingTests::test_nms_keeps_separate_cans_and_prefers_confident_overlap,Passed 2026-12-01
+SW-083,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_pipeline.py::PiPipelineTests::test_ordinary_color_limits_from_json_take_effect_in_pi_pipeline,Passed 2026-12-01
+SW-084,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_pipeline.py::PiPipelineTests::test_two_frames_count_once_and_new_box_resets_confirmation,Passed 2026-12-01
+SW-085,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_pipeline.py::PiPipelineTests::test_white_label_side_color_counts_with_the_same_confirmation_rule,Passed 2026-12-01
+SW-086,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_calibration_rejects_noninteractive_or_non_camera_inputs_before_opening,Passed 2026-12-01
+SW-087,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_cancelled_setup_starts_no_counting_or_recording_and_closes_resources,Passed 2026-12-01
+SW-088,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_finish_freezes_defect_controls_then_next_box_resets,Passed 2026-12-01
+SW-089,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_headless_replay_uses_station_settings_and_closes_backend,Passed 2026-12-01
+SW-090,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_live_setup_profile_is_used_by_counter_and_recorded_in_metadata,Passed 2026-12-01
+SW-091,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_preview_recording_keeps_every_analyzed_frame,Passed 2026-12-01
+SW-092,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_relay_polarity_reaches_lights_and_session_metadata,Passed 2026-12-01
+SW-093,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_relay_polarity_requires_gpio_before_opening_any_hardware,Passed 2026-12-01
+SW-094,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_pi_runner.py::PiRunnerTests::test_skipped_preview_draws_do_not_skip_analysis_or_counting,Passed 2026-12-01
+SW-095,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[],Passed 2026-12-01
+SW-096,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[unknown],Passed 2026-12-01
+SW-097,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[fit],Passed 2026-12-01
+SW-098,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[1can],Passed 2026-12-01
+SW-099,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[blue!],Passed 2026-12-01
+SW-100,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa],Passed 2026-12-01
+SW-101,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_reject_invalid_or_reserved_names[None],Passed 2026-12-01
+SW-102,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_registry_normalization_validation_and_final_result,Passed 2026-12-01
+SW-103,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_mask_color_and_instance_confirmation_include_new_name,Passed 2026-12-01
+SW-104,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_new_color_ledger_defect_undo_zero_target_and_reset,Passed 2026-12-01
+SW-105,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_yellow_label_sides_and_indicator_are_separate,Passed 2026-12-01
+SW-106,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_clear_roi_retires_lost_instances_before_the_next_pick,Passed 2026-12-01
+SW-107,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_new_color_profile_requires_fresh_verification_of_every_color,Passed 2026-12-01
+SW-108,1.0.7; 1.2; 1.3.1-1.3.8; 1.4.13,Automated software check,vision/tests/test_registered_colors.py::test_alarm_pulse_hold_repeat_silence_reset_and_close,Passed 2026-12-01
+SW-109,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_changed_raw_tracker_id_reconnects_one_instance,Passed 2026-12-01
+SW-110,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_color_uses_can_mask_instead_of_box_background,Passed 2026-12-01
+SW-111,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_conflicting_color_tie_stays_unknown,Passed 2026-12-01
+SW-112,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_defect_side_first_appearance_does_not_add_or_subtract,Passed 2026-12-01
+SW-113,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_duplicate_filter_keeps_touching_distinct_cans,Passed 2026-12-01
+SW-114,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_left_crossing_subtracts_previously_counted_can,Passed 2026-12-01
+SW-115,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_missing_images_do_not_create_confirmation_hits,Passed 2026-12-01
+SW-116,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_over_target_is_visible_and_new_box_clears_counts,Passed 2026-12-01
+SW-117,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_same_identity_admits_once_and_ordinary_disappearance_keeps_count,Passed 2026-12-01
+SW-118,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_two_observation_confirmation_and_pair_admission_together,Passed 2026-12-01
+SW-119,1.0.3-1.0.7; 1.4.9-1.4.11,Automated software check,vision/tests/test_runtime.py::RuntimeTests::test_unknown_color_and_expired_hits_do_not_confirm,Passed 2026-12-01
+SW-120,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_active_low_driver_requests_off_before_first_write_and_cleans_up_on_error,Passed 2026-12-01
+SW-121,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_disabled_runtime_does_not_open_gpio,Passed 2026-12-01
+SW-122,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_driver_does_not_claim_a_pin_used_by_another_program,Passed 2026-12-01
+SW-123,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_driver_requests_initially_low_and_writes_all_three_together,Passed 2026-12-01
+SW-124,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_exact_recipe_becomes_green_then_defect_and_reset_yellow,Passed 2026-12-01
+SW-125,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_light_cycle_passes_active_low_to_the_output_driver,Passed 2026-12-01
+SW-126,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_read_only_check_does_not_open_outputs_even_when_active_low_is_selected,Passed 2026-12-01
+SW-127,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_repeated_frame_does_not_rewrite_gpio_and_exit_turns_off,Passed 2026-12-01
+SW-128,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_review_and_over_target_are_red,Passed 2026-12-01
+SW-129,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_setup_partial_and_pending_pack_are_yellow,Passed 2026-12-01
+SW-130,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_startup_or_processing_exception_also_turns_off,Passed 2026-12-01
+SW-131,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_total_twelve_with_wrong_mix_is_not_green,Passed 2026-12-01
+SW-132,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_unknown_or_inconsistent_status_cannot_show_green,Passed 2026-12-01
+SW-133,1.1; 1.2; 1.2.1-1.2.3,Automated software check,vision/tests/test_stack_lights.py::StackLightTests::test_write_failure_still_releases_request,Passed 2026-12-01
+SW-134,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_windows_contracts.py::test_laptop_prediction_masks_deduplication_and_identity,Passed 2026-12-01
+SW-135,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_windows_contracts.py::test_windows_saved_view_clicks_and_recording_summary,Passed 2026-12-01
+SW-136,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_windows_contracts.py::test_windows_runner_camera_controls_and_cleanup,Passed 2026-12-01
+SW-137,1.0.4-1.0.6; 1.2.2; 1.4.12,Automated software check,vision/tests/test_windows_contracts.py::test_ffmpeg_fallback_and_missing_encoder,Passed 2026-12-01
+SW-138,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_recipe_profile_history_migration_and_export,Passed 2026-12-01
+SW-139,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_gui_saves_fail_then_commands_alarm,Passed 2026-12-01
+SW-140,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_calibration_engine_collect_fit_verify_save_and_production,Passed 2026-12-01
+SW-141,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_calibration_errors_do_not_save_or_count,Passed 2026-12-01
+SW-142,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_calibration_probe_and_clean_process_import,Passed 2026-12-01
+SW-143,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_setup_dialog_controls_and_click_mapping,Passed 2026-12-01
+SW-144,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_worker_all_commands_run_on_owner_and_release_on_failure,Passed 2026-12-01
+SW-145,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_hmi_recipe_creation_live_controls_and_station_error,Passed 2026-12-01
+SW-146,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_hmi_add_color_cancel_reject_and_verified_profile_reload,Passed 2026-12-01
+SW-147,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_clear_history_requires_confirmation_and_preserves_recipe_files,Passed 2026-12-01
+SW-148,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_color_workflow.py::test_gui_entry_point_passes_station_options_and_reports_setup_failure,Passed 2026-12-01
+SW-149,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_ui_recipe_rotation_masks_logging_and_light_cleanup,Passed 2026-12-01
+SW-150,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_bad_model_identity_is_rejected_before_hardware,Passed 2026-12-01
+SW-151,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_summary_keeps_pending_confirmation_instead_of_ready_total,Passed 2026-12-01
+SW-152,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_backend_startup_failure_releases_lights,Passed 2026-12-01
+SW-153,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_config_precedence_and_cli_flags,Passed 2026-12-01
+SW-154,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_saved_box_uses_counter_ready_not_just_totals[override0-PASS],Passed 2026-12-01
+SW-155,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_saved_box_uses_counter_ready_not_just_totals[override1-REVIEW],Passed 2026-12-01
+SW-156,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_saved_box_uses_counter_ready_not_just_totals[override2-REVIEW],Passed 2026-12-01
+SW-157,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_saved_box_uses_counter_ready_not_just_totals[override3-REVIEW],Passed 2026-12-01
+SW-158,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_custom_recipe_persistence_keeps_current_station_default,Passed 2026-12-01
+SW-159,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_worker_processes_beyond_preview_and_freezes_before_acknowledging,Passed 2026-12-01
+SW-160,1.0.3; 1.3.1-1.3.8; 1.4.1-1.4.13,Automated software check,UI_Design/corrected/tests/test_integration.py::test_qt_pages_load_and_finish_saves_worker_snapshot,Passed 2026-12-01
+PI-01,1.2; 1.2.2,Manual Pi/hardware check,Isolated physical red/buzzer pulse and all-off; see release-tests-2026-12-01.md,Planned
+PI-02,1.0.3; 1.2,Manual Pi/hardware check,UI final FAIL with physical alarm and held red; see release-tests-2026-12-01.md,Planned
+PI-03,1.2.3; 1.4.9,Manual Pi/hardware check,Silence preserves result; next box clears state; see release-tests-2026-12-01.md,Planned
+PI-04,1.3.1; 1.3.5-1.3.8,Manual Pi/hardware check,"Actual Yellow collection, fresh verification and cancel; see release-tests-2026-12-01.md",Planned
+PI-05,1.3.2-1.3.4; 1.4.7,Manual Pi/hardware check,New-color recipe display and zero targets; see release-tests-2026-12-01.md,Planned
+PI-06,1.0.4-1.0.7; 1.4.10; 1.4.13,Manual Pi/hardware check,"Normal-speed picks, Yellow defect and Undo; see release-tests-2026-12-01.md",Planned
+PI-07,1.3.6; 1.4.6; 1.4.13,Manual Pi/hardware check,Restart/profile persistence/history/export; see release-tests-2026-12-01.md,Planned
+PI-08,1.4.3; 1.4.5; 1.4.12,Manual Pi/hardware check,Pause/resume/device failure/Stop; see release-tests-2026-12-01.md,Planned
+PI-09,1.0.3; 1.2; 1.4.8,Manual Pi/hardware check,Physical PASS/green/silent and REVIEW/red/silent; see release-tests-2026-12-01.md,Planned

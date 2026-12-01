@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 VISION = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(VISION), str(VISION / "pi")]
 from common.pack_ledger import PackLedger
-from stack_lights import GpiodOutput, PINS, StackLights, status_color
+from stack_lights import GpiodOutput, PINS, OUTPUT_PINS, StackLights, status_color
 
 
 class FakeOutput:
@@ -27,7 +27,7 @@ class FakeOutput:
         self.writes = []
         self.closed = False
 
-    def write(self, color):
+    def write(self, color, buzzer=False):
         """Record a fake output write without changing GPIO."""
         self.writes.append(color)
 
@@ -125,7 +125,7 @@ class StackLightTests(unittest.TestCase):
         """Check that write failure still releases request."""
         output = FakeOutput()
 
-        def fail(color):
+        def fail(color, buzzer=False):
             """Simulate the configured operation failure for error-handling checks."""
             raise OSError("disconnected controller")
 
@@ -160,12 +160,12 @@ class StackLightTests(unittest.TestCase):
                 direction="output", active_low=False, output_value=Value.INACTIVE
             )
             self.assertEqual(
-                set(api.request_lines.call_args.kwargs["config"]), {tuple(PINS.values())}
+                set(api.request_lines.call_args.kwargs["config"]), {tuple(OUTPUT_PINS.values())}
             )
             for color in ("red", "yellow", "green", "off"):
                 output.write(color)
                 values = request.set_values.call_args.args[0]
-                self.assertEqual(set(values), set(PINS.values()))
+                self.assertEqual(set(values), set(OUTPUT_PINS.values()))
                 self.assertEqual(
                     [p for p, v in values.items() if v == Value.ACTIVE],
                     [] if color == "off" else [PINS[color]],
@@ -202,7 +202,12 @@ class StackLightTests(unittest.TestCase):
                     lights.show("red")
                     self.assertEqual(
                         request.set_values.call_args.args[0],
-                        {17: Value.ACTIVE, 27: Value.INACTIVE, 22: Value.INACTIVE},
+                        {
+                            17: Value.ACTIVE,
+                            27: Value.INACTIVE,
+                            22: Value.INACTIVE,
+                            4: Value.INACTIVE,
+                        },
                     )
                     raise RuntimeError("camera stopped")
         self.assertTrue(
@@ -240,7 +245,9 @@ class StackLightTests(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             checker.main(["--cycle", "--gpio-active-low"])
-            lights.assert_called_once_with(enabled=True, chip=None, active_low=True)
+            lights.assert_called_once_with(
+                enabled=True, chip=None, active_low=True, pulse_seconds=2.0
+            )
             self.assertEqual(
                 [
                     call.args[0]

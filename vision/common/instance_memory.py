@@ -7,7 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 import math
 
-COLORS = ("red", "green", "blue")
+from .color_registry import DEFAULT_COLORS, color_names
 
 
 def center(box):
@@ -81,18 +81,20 @@ class Instance:
     previous: tuple | None = None
     history: list = field(default_factory=list)
     retired: bool = False
+    colors: tuple = DEFAULT_COLORS
 
     def color(self):
         """Return the most frequent known color, or None without color evidence."""
-        known = [r["color"] for r in self.history if r["color"] in COLORS]
+        known = [r["color"] for r in self.history if r["color"] in self.colors]
         return Counter(known).most_common(1)[0][0] if known else None
 
 
 class InstanceMemory:
     """Reconnect briefly lost cans so tracker ID changes do not create extra picks."""
 
-    def __init__(self, max_seconds=0.65, max_frames=10):
+    def __init__(self, max_seconds=0.65, max_frames=10, *, colors=DEFAULT_COLORS):
         """Start empty identity memory with time and processed-frame reconnect limits."""
+        self.colors = color_names(colors)
         self.instances = {}
         self.bindings = {}
         self.next_id = 1
@@ -115,7 +117,7 @@ class InstanceMemory:
         if min(area(box), area(last)) / max(area(box), area(last)) < 0.15:
             return None
         color = track.color()
-        color_conflict = color and item["color"] in COLORS and item["color"] != color
+        color_conflict = color and item["color"] in self.colors and item["color"] != color
         if color_conflict and not bound:
             return None
         predicted = list(last)
@@ -198,7 +200,9 @@ class InstanceMemory:
             if identity is None:
                 identity = self.next_id
                 self.next_id += 1
-                self.instances[identity] = Instance(identity, list(item["xyxy_roi"]), now, index)
+                self.instances[identity] = Instance(
+                    identity, list(item["xyxy_roi"]), now, index, colors=self.colors
+                )
             track = self.instances[identity]
             if track.frame != index:
                 track.previous = (list(track.box), track.time)
@@ -223,7 +227,7 @@ class InstanceMemory:
             if len(recent) < 2 or track.retired:
                 continue
             votes = Counter(r["color"] for r in recent)
-            known = [(votes[c], c) for c in COLORS if votes[c] >= 2]
+            known = [(votes[c], c) for c in self.colors if votes[c] >= 2]
             # Two matching observations can qualify immediately. Conflicting
             # colors tied in the five-frame window must remain unknown.
             winners = [c for count, c in known if count == max(n for n, _ in known)]

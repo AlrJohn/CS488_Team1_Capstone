@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QLineEdit,
+    QSpinBox,
+    QInputDialog,
     QHeaderView,
     QMainWindow,
     QStackedWidget,
@@ -31,9 +33,13 @@ from PySide6.QtWidgets import (
 from widget import InspectionHistory
 from worker import CameraWorker
 from history_store import save_box
+from profile_store import load_profile, use_profile
 from branding import logo_label
 from recipe_store import load_recipes, save_recipes, validate_recipe
 from vision_runtime import VISION_ROOT, configuration_paths, display_colors, inspection_status
+
+from common.settings import Settings
+from common.color_registry import display_name, color_id
 
 BASE = Path(__file__).resolve().parent
 
@@ -157,6 +163,11 @@ class HMI(QObject):
         self.vision_root = Path(vision_root).expanduser().resolve() if vision_root else VISION_ROOT
         self.vision_options = dict(vision_options or {})
         self.local_dir = Path(data_dir) if data_dir else BASE / "local"
+        self.profile_state = self.local_dir / "station_state.json"
+        if not self.vision_options.get("colors"):
+            saved_profile = load_profile(self.profile_state)
+            if saved_profile:
+                self.vision_options["colors"] = saved_profile
         self.history_file = self.local_dir / "inspection_history.csv"
         self.recipe_file = self.local_dir / "recipes.json"
         self.windowed = windowed
@@ -175,7 +186,7 @@ class HMI(QObject):
             camera_source if camera_source is not None else self.camera_settings["camera_source"]
         )
         self.camera = None
-        self.counts = {"Red": 0, "Green": 0, "Blue": 0}
+        self.counts = dict.fromkeys(getattr(self, "config", {"Red": 0, "Green": 0, "Blue": 0}), 0)
         self.completed_packs = 0
         self.loader = QUiLoader()
         # Resolve Designer images beside the .ui files, regardless of launch folder.
@@ -231,8 +242,13 @@ class HMI(QObject):
             },
         )
         runtime = json.loads(paths["runtime"].read_text(encoding="utf-8"))
-        self.config = display_colors(runtime["expected_recipe"])
-        self.recipes = load_recipes(self.recipe_file, self.config)
+        self.color_path = paths["colors"]
+        self.registered_colors = tuple(
+            Settings.from_dict(json.loads(self.color_path.read_text())).colors
+        )
+        self.config = validate_recipe(runtime["expected_recipe"], self.registered_colors)
+        self.recipes = load_recipes(self.recipe_file, self.config, self.registered_colors)
+        self.counts = dict.fromkeys(self.config, 0)
         self.selected_recipe = "Station Recipe"
         self.running = False
         self.elapsed = 0
@@ -243,12 +259,6 @@ class HMI(QObject):
         self.bind("home", "ConfigureButton", lambda: self.show("recipes"))
         self.bind("home", "InspectionButton", lambda: self.show("history"))
 
-        for color in ("red", "green", "blue"):
-            self.bind("configure", f"{color}PlusButton", lambda c=color: self.adjust(c, 1))
-            self.bind("configure", f"{color}MinusButton", lambda c=color: self.adjust(c, -1))
-            checkbox = self.find("configure", f"{color}Enabled", QCheckBox)
-            if checkbox:
-                checkbox.stateChanged.connect(self.update_total)
         self.bind("configure", "cancelButton", lambda: self.show("recipes"))
         self.bind("configure", "saveButton", self.save_config)
         self.bind("recipes", "cancelButton", lambda: self.show("home"))
@@ -286,8 +296,8 @@ class HMI(QObject):
         self.add_back_button("recipes", "Back to Home", "home")
         self.add_back_button("run", "Back to Home", "home")
         self.setup_camera_panel()
+        self.setup_color_controls()
         self.update_total()
-        self.load_can_images()
         self.populate_recipes()
         self.show("home")
 
@@ -341,23 +351,109 @@ class HMI(QObject):
         if not self.window.isVisible():
             self.window.show() if self.windowed else self.window.showFullScreen()
 
+    def setup_color_controls(self):
+        """Build recipe quantities from the active profile rather than fixed RGB widgets."""
+        panel = self.find("configure", "ConfigurationPanel")
+        if panel:
+            panel.hide()
+        self.color_table = QTableWidget(0, 2, self.pages["configure"])
+        self.color_table.setGeometry(72, 145, 650, 255)
+        self.color_table.setHorizontalHeaderLabels(["Registered color", "Cans per box"])
+        self.color_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.color_table.verticalHeader().hide()
+        self.color_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.color_table.verticalHeader().setDefaultSectionSize(48)
+        self.color_table.setStyleSheet(
+            "QTableWidget {background:#F2F6FA;color:#172B42;} QHeaderView::section {background:#526D86;color:white;}"
+        )
+        self.color_table.show()
+        total = self.find("configure", "totalLabel", QLabel)
+        total.setParent(self.pages["configure"])
+        total.setGeometry(72, 470, 650, 28)
+        total.show()
+        self.populate_color_controls()
+        for title, x, callback in (
+            ("Add Color", 72, lambda: self.configure_colors(True)),
+            ("Calibrate Colors", 292, self.configure_colors),
+        ):
+            button = QPushButton(title, self.pages["configure"])
+            button.setGeometry(x, 90, 205, 43)
+            button.setStyleSheet("background:#526D86;color:white;border-radius:6px;font-size:17px;")
+            button.clicked.connect(lambda checked=False, action=callback: action())
+            button.show()
+
+    def populate_color_controls(self):
+        """Keep one quantity control per registered color, including zero targets."""
+        self.quantity_inputs = {}
+        self.color_table.setRowCount(len(self.registered_colors))
+        for row, name in enumerate(self.registered_colors):
+            label = display_name(name)
+            self.color_table.setItem(row, 0, QTableWidgetItem(label))
+            amount = QSpinBox()
+            amount.setRange(0, 999)
+            amount.setStyleSheet(
+                "QSpinBox {font-size:22px;min-height:40px;padding-right:42px;} QSpinBox::up-button,QSpinBox::down-button {width:36px;}"
+            )
+            amount.setValue(self.config.get(label, 0))
+            amount.valueChanged.connect(self.update_total)
+            self.color_table.setCellWidget(row, 1, amount)
+            self.quantity_inputs[label] = amount
+
+    def configure_colors(self, add=False):
+        """Run live setup, then retain the verified profile for this and later runs."""
+        new_color = None
+        if add:
+            entered, accepted = QInputDialog.getText(
+                self.window, "Add Color", "New label color name:"
+            )
+            if not accepted:
+                return
+            try:
+                new_color = color_id(entered)
+                if new_color in self.registered_colors:
+                    raise ValueError("That color is already registered. Use Calibrate Colors.")
+            except ValueError as error:
+                QMessageBox.warning(self.window, "Color Name", str(error))
+                return
+        if not self.stop_camera():
+            return
+        from color_setup import ColorSetupDialog
+
+        dialog = ColorSetupDialog(self, new_color)
+        dialog.exec()
+        if dialog.saved_profile:
+            try:
+                use_profile(self.profile_state, dialog.saved_profile)
+                self.color_path = Path(dialog.saved_profile)
+                self.vision_options["colors"] = self.color_path
+                self.registered_colors = tuple(
+                    Settings.from_dict(json.loads(self.color_path.read_text())).colors
+                )
+                self.recipes = {
+                    name: validate_recipe(recipe, self.registered_colors)
+                    for name, recipe in self.recipes.items()
+                }
+                self.config = self.recipes[self.selected_recipe].copy()
+                self.counts = dict.fromkeys(self.config, 0)
+                self.populate_color_controls()
+                self.populate_recipes()
+                self.update_total()
+                QMessageBox.information(
+                    self.window,
+                    "Profile Ready",
+                    "Profile saved. Select a recipe and open Production Run to test it.",
+                )
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self.window, "Profile Not Selected", str(error))
+
     def adjust(self, color, delta):
-        """Change a recipe color quantity without allowing a negative value."""
-        label = self.find("configure", f"{color}QtyLabel", QLabel)
-        if label:
-            label.setText(str(max(0, int(label.text()) + delta)))
-        self.update_total()
+        """Change one displayed quantity without allowing a negative amount."""
+        control = self.quantity_inputs[display_name(color)]
+        control.setValue(control.value() + delta)
 
     def get_config(self):
-        """Read enabled red, green and blue quantities from the recipe controls."""
-        config = {}
-        for color in ("red", "green", "blue"):
-            label = self.find("configure", f"{color}QtyLabel", QLabel)
-            enabled = self.find("configure", f"{color}Enabled", QCheckBox)
-            config[color.capitalize()] = (
-                int(label.text()) if label and (enabled is None or enabled.isChecked()) else 0
-            )
-        return config
+        """Read quantities for every registered color from the recipe table."""
+        return {name: control.value() for name, control in self.quantity_inputs.items()}
 
     def update_total(self, *_):
         """Refresh the recipe's total expected can count."""
@@ -365,21 +461,6 @@ class HMI(QObject):
         label = self.find("configure", "totalLabel", QLabel)
         if label:
             label.setText(f"Total Expected Cans: {total}")
-
-    def load_can_images(self):
-        """Load the three can pictures from paths beside this module."""
-        red = self.find("configure", "redCanImage", QLabel)
-        green = self.find("configure", "greenCanImage", QLabel)
-        blue = self.find("configure", "blueCanImage", QLabel)
-        if red:
-            red.setPixmap(QPixmap(str(BASE / "YardsRedCan.webp")))
-            red.setScaledContents(True)
-        if green:
-            green.setPixmap(QPixmap(str(BASE / "YardsGreenCan.webp")))
-            green.setScaledContents(True)
-        if blue:
-            blue.setPixmap(QPixmap(str(BASE / "YardsBlueCan.webp")))
-            blue.setScaledContents(True)
 
     def save_config(self):
         """Validate and save a uniquely named custom recipe, then open recipe selection."""
@@ -401,9 +482,9 @@ class HMI(QObject):
             )
             return
         try:
-            validate_recipe(config)
+            validate_recipe(config, self.registered_colors)
             recipes = dict(self.recipes, **{name: config.copy()})
-            save_recipes(self.recipe_file, recipes)
+            save_recipes(self.recipe_file, recipes, self.registered_colors)
         except (OSError, ValueError) as error:
             QMessageBox.warning(self.window, "Recipe Not Saved", str(error))
             return
@@ -420,12 +501,13 @@ class HMI(QObject):
             return
         table = self.recipe_table
         table.blockSignals(True)
-        table.setColumnCount(4)
-        table.setHorizontalHeaderLabels(["Recipe", "Red", "Green", "Blue"])
+        names = [display_name(name) for name in self.registered_colors]
+        table.setColumnCount(1 + len(names))
+        table.setHorizontalHeaderLabels(["Recipe", *names])
         table.setRowCount(len(self.recipes))
         selected_row = 0
         for row, (name, config) in enumerate(self.recipes.items()):
-            for col, value in enumerate([name, config["Red"], config["Green"], config["Blue"]]):
+            for col, value in enumerate([name, *(config.get(label, 0) for label in names)]):
                 table.setItem(row, col, QTableWidgetItem(str(value)))
             if name == self.selected_recipe:
                 selected_row = row
@@ -448,9 +530,7 @@ class HMI(QObject):
             label.setText(f"Selected Recipe: {self.selected_recipe}")
         breakdown = self.find("recipes", "recipeBreakdownLabel", QLabel)
         if breakdown:
-            breakdown.setText(
-                f"Red: {config['Red']}  Green: {config['Green']}  Blue: {config['Blue']}"
-            )
+            breakdown.setText("  |  ".join(f"{name}: {value}" for name, value in config.items()))
 
     def update_target(self):
         """Update the production screen's expected total."""
@@ -480,8 +560,19 @@ class HMI(QObject):
             if label:
                 label.setGeometry(*rect)
         for name in ("countLabel1", "countLabel2", "countLabel3"):
-            label = self.find("run", name, QLabel)
-            label.setStyleSheet("font-size:22px; font-weight:bold; color:#FFFFFF;")
+            self.find("run", name, QLabel).hide()
+        self.count_table = QTableWidget(0, 3, panel)
+        self.count_table.setGeometry(485, 127, 255, 128)
+        self.count_table.setHorizontalHeaderLabels(["Color", "Count", "Target"])
+        self.count_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.count_table.verticalHeader().hide()
+        self.count_table.verticalHeader().setMinimumSectionSize(24)
+        self.count_table.verticalHeader().setDefaultSectionSize(24)
+        self.count_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.count_table.setStyleSheet(
+            "QTableWidget {background:#F2F6FA;color:#172B42;} QHeaderView::section {background:#526D86;color:white;}"
+        )
+        self.count_table.show()
         self.preview = QLabel("CAMERA NOT STARTED", panel)
         self.preview.setObjectName("LiveCameraPreview")
         self.preview.setGeometry(16, 51, 451, 298)
@@ -514,12 +605,17 @@ class HMI(QObject):
         self.finish_button.show()
         self.finish_button.setEnabled(False)
         self.undo_button = QPushButton("UNDO", panel)
-        self.undo_button.setGeometry(485, 8, 110, 32)
+        self.undo_button.setGeometry(485, 8, 80, 32)
         self.undo_button.clicked.connect(self.undo)
         self.verify_button = QPushButton("REVIEW", panel)
-        self.verify_button.setGeometry(610, 8, 125, 32)
+        self.verify_button.setGeometry(575, 8, 80, 32)
         self.verify_button.clicked.connect(self.verify_box)
-        for button in (self.undo_button, self.verify_button):
+        self.silence_button = QPushButton("SILENCE", panel)
+        self.silence_button.setGeometry(665, 8, 85, 32)
+        self.silence_button.clicked.connect(
+            lambda: self.queue_command(self.camera.silence_alarm) if self.camera else None
+        )
+        for button in (self.undo_button, self.verify_button, self.silence_button):
             button.setStyleSheet(
                 "QPushButton {background:#526D86;color:white;border-radius:6px;font-size:14px;font-weight:bold;}"
             )
@@ -529,14 +625,10 @@ class HMI(QObject):
 
     def refresh_counts(self):
         """Refresh displayed counts from the worker's most recent snapshot."""
-        for color, name in [
-            ("Green", "countLabel1"),
-            ("Red", "countLabel2"),
-            ("Blue", "countLabel3"),
-        ]:
-            label = self.find("run", name, QLabel)
-            if label:
-                label.setText(f"{color}: {self.counts[color]} / {self.config[color]}")
+        self.count_table.setRowCount(len(self.config))
+        for row, (name, target) in enumerate(self.config.items()):
+            for column, value in enumerate((name, self.counts.get(name, 0), target)):
+                self.count_table.setItem(row, column, QTableWidgetItem(str(value)))
         total = sum(self.counts.values())
         label = self.find("run", "currentCount", QLabel)
         if label:
@@ -550,7 +642,7 @@ class HMI(QObject):
         if not self.stop_camera():
             return
         self.config = self.recipes[self.selected_recipe].copy()
-        self.counts = {"Red": 0, "Green": 0, "Blue": 0}
+        self.counts = dict.fromkeys(getattr(self, "config", {"Red": 0, "Green": 0, "Blue": 0}), 0)
         self.model_ready = self.box_started = self.running = False
         self._finishing = self._command_pending = False
         self.last_metadata = {}
@@ -619,6 +711,7 @@ class HMI(QObject):
         recipe_matches = metadata.get("recipe") == self.config
         usable = self.model_ready and recipe_matches and not self._command_pending
         self.finish_button.setEnabled(usable)
+        self.silence_button.setEnabled(usable and bool(metadata.get("buzzer_active")))
         self.undo_button.setEnabled(usable and self.box_started)
         self.verify_button.setEnabled(usable and self.box_started and bool(metadata.get("reviews")))
         pause = self.find("run", "PauseButton", QPushButton)
@@ -627,6 +720,9 @@ class HMI(QObject):
             self.set_run_status("MODEL NOT READY")
         elif not recipe_matches:
             self.set_run_status("RECIPE MISMATCH")
+        elif metadata.get("final_result"):
+            self.set_run_status(metadata["final_result"])
+            self.camera_note.setText("Result saved. Clear the count area, then START NEXT BOX.")
         elif not self.box_started:
             self.set_run_status("READY TO START")
             self.camera_note.setText("Clear the yellow count area, then press START BOX.")
@@ -655,6 +751,7 @@ class HMI(QObject):
         self.undo_button.setEnabled(False)
         self.verify_button.setEnabled(False)
         self.find("run", "PauseButton", QPushButton).setEnabled(False)
+        self.silence_button.setEnabled(False)
         self.set_run_status("STATION ERROR")
         self.preview.setText("STATION ERROR")
         self.camera_note.setText(message[:90])
@@ -678,9 +775,12 @@ class HMI(QObject):
         """Green requires a ready recipe; setup, pauses and pending checks are yellow."""
         status = self.find("run", "StatusLabel", QLabel)
         status.setText(text)
-        green = text == "RECIPE REACHED" and self.last_metadata.get("pack_ready")
+        green = text == "PASS" or (
+            text == "RECIPE REACHED" and self.last_metadata.get("pack_ready")
+        )
         red = any(
-            term in text for term in ("REVIEW", "OVER TARGET", "ERROR", "MISMATCH", "NOT READY")
+            term in text
+            for term in ("FAIL", "REVIEW", "OVER TARGET", "ERROR", "MISMATCH", "NOT READY")
         )
         background = "#159447" if green else "#D32F2F" if red else "#B45309"
         status.setStyleSheet(
@@ -771,6 +871,7 @@ class HMI(QObject):
                 mode="PI-VISION-ROI",
                 status_override=status,
             )
+            self.camera.finish_result(record["Status"])
             self.completed_packs += int(record["Status"] == "PASS")
             self.box_started = False
             self.finish_button.setText("START NEXT BOX")
@@ -778,8 +879,9 @@ class HMI(QObject):
             QMessageBox.information(
                 self.window,
                 "Box Saved",
-                f"Status: {status}\nRed: {self.counts['Red']}  Green: {self.counts['Green']}  "
-                f"Blue: {self.counts['Blue']}\n\nPosition the next carton and clear the count area. "
+                f"Status: {status}\n"
+                + "  |  ".join(f"{name}: {value}" for name, value in self.counts.items())
+                + "\n\nPosition the next carton and clear the count area. "
                 "Press START NEXT BOX when ready.",
             )
         except OSError as error:
@@ -854,7 +956,9 @@ def parse_arguments(argv=None):
     parser.add_argument("--config-dir", type=Path)
     parser.add_argument("--runtime-config", type=Path)
     parser.add_argument("--color-config", type=Path)
+    parser.add_argument("--calibration-config", type=Path)
     parser.add_argument("--view-config", type=Path)
+    parser.add_argument("--buzzer-seconds", type=float, default=None)
     parser.add_argument("--gpio", action="store_true")
     parser.add_argument("--gpio-active-low", action="store_true")
     parser.add_argument("--gpio-chip", type=int)
@@ -868,6 +972,8 @@ def parse_arguments(argv=None):
         "--windowed", action="store_true", help="Open a resizable window instead of fullscreen"
     )
     args = parser.parse_args(argv)
+    if args.buzzer_seconds is not None and not 0 < args.buzzer_seconds <= 30:
+        parser.error("--buzzer-seconds must be more than zero and at most 30")
     if (args.gpio_active_low or args.gpio_chip is not None) and not args.gpio:
         parser.error("--gpio-active-low and --gpio-chip require --gpio")
     for name in ("camera_width", "camera_height", "camera_fps"):
@@ -886,7 +992,9 @@ def main(argv=None):
         config_dir=args.config_dir,
         runtime=args.runtime_config,
         colors=args.color_config,
+        calibration_config=args.calibration_config,
         view=args.view_config,
+        buzzer_seconds=args.buzzer_seconds,
         gpio=args.gpio,
         gpio_active_low=args.gpio_active_low,
         gpio_chip=args.gpio_chip,
@@ -913,7 +1021,7 @@ def main(argv=None):
             camera_settings=camera,
             windowed=args.windowed,
         )
-    except (OSError, ValueError, RuntimeError) as error:
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as error:
         QMessageBox.critical(None, "Station Setup", str(error))
         return 1
     # Holding hmi here keeps its QObject and windows alive for the event loop.

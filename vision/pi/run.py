@@ -22,6 +22,7 @@ from yardspi.backends import OnnxBackend, HailoBackend
 from yardspi.pipeline import Pipeline
 from yardspi.camera import open_camera, measure_delivery
 from stack_lights import StackLights
+from common.color_registry import color_bgr, inspection_result
 
 ROOT = VISION
 
@@ -46,7 +47,7 @@ def draw(frame, row, masks, defect_x):
         "unknown": (160, 160, 160),
     }
     for o, mask in zip(row["observations"], masks):
-        color = palette[o["color"]]
+        color = color_bgr(o["color"], row.get("color_ranges"))
         mx, my, mw, mh = cv2.boundingRect(np.asarray(mask, dtype=np.uint8))
         if mw and mh:
             tile = region[my : my + mh, mx : mx + mw]
@@ -74,8 +75,10 @@ def draw(frame, row, masks, defect_x):
     timing = row["timing_ms"]
     fps = row.get("processed_fps", 0.0)
     messages = [
-        "P: start empty box | N: new box | U: undo | A: verified | Q: quit",
-        f"BOX {p['box']} | RED {counts['red']}/{recipe['red']}  GREEN {counts['green']}/{recipe['green']}  BLUE {counts['blue']}/{recipe['blue']} | TOTAL {p['total']}/{p['target_total']} | {p['status']}",
+        "P: start | F: finish | N: next box | B: silence | U: undo | A: review | Q: quit",
+        f"BOX {p['box']} | "
+        + "  ".join(f"{name.upper()} {counts[name]}/{target}" for name, target in recipe.items())
+        + f" | {p['status']}",
         f"Processed {fps:.1f} FPS | model {timing.get('inference_ms', 0):.1f} ms | color {timing['color_ms']:.1f} ms | analysis {timing['pipeline_ms']:.1f} ms",
         row.get("framing_warning", ""),
     ]
@@ -190,7 +193,18 @@ def main(argv=None):
         type=int,
         help="Override RP1 /dev/gpiochip number; detected by controller label otherwise",
     )
+    ap.add_argument(
+        "--register-color",
+        action="append",
+        default=[],
+        help="New color name; repeat for multiple colors during --calibrate",
+    )
+    ap.add_argument("--buzzer-seconds", type=float, default=None)
     args = ap.parse_args(argv)
+    if args.register_color and not args.calibrate:
+        ap.error("--register-color requires --calibrate")
+    if args.buzzer_seconds is not None and not 0 < args.buzzer_seconds <= 30:
+        ap.error("--buzzer-seconds must be more than zero and at most 30")
     if args.calibrate and (
         args.probe_camera
         or args.headless
@@ -262,11 +276,20 @@ def main(argv=None):
             args.calibration_policy = CalibrationPolicy.load(args.calibration_config)
         except (OSError, ValueError, TypeError) as exc:
             ap.error("Invalid calibration configuration: " + str(exc))
+    if args.buzzer_seconds is None:
+        args.buzzer_seconds = (
+            json.loads(args.runtime_config.read_text())
+            .get("indicators", {})
+            .get("buzzer_pulse_seconds", 2.0)
+        )
     # Lights close before model/camera resources, including on startup failure.
     with (
         ExitStack() as resources,
         StackLights(
-            enabled=args.gpio, chip=args.gpio_chip, active_low=args.gpio_active_low
+            enabled=args.gpio,
+            pulse_seconds=args.buzzer_seconds,
+            chip=args.gpio_chip,
+            active_low=args.gpio_active_low,
         ) as lights,
     ):
         lights.update()  # Yellow throughout setup/model loading.
@@ -357,6 +380,7 @@ def run(args, ap, lights, resources):
             camera_info=camera_info,
             already_oriented=args.already_oriented,
             preview_fps=args.preview_fps,
+            register_colors=args.register_color,
         )
         if profile is None:
             print("Color setup cancelled; no pack counting started.", flush=True)
@@ -408,6 +432,7 @@ def run(args, ap, lights, resources):
         resources.callback(cv2.destroyAllWindows)
     try:
         while True:
+            lights.service()
             loop = time.perf_counter()
             frame_number += 1
             if source_rows is not None:
@@ -441,6 +466,9 @@ def run(args, ap, lights, resources):
             if active:
                 capture_stamps.append(read_done)
                 row, masks = pipeline.process(frame, now)
+                row["color_ranges"] = {
+                    name: {"hue": limits.hue} for name, limits in pipeline.settings.colors.items()
+                }
                 processed += 1
                 lights.update(row["pack"])
                 row["stack_light"] = lights.state
@@ -482,7 +510,7 @@ def run(args, ap, lights, resources):
                     if not row:
                         cv2.putText(
                             canvas,
-                            "SETUP: press P with an empty box | Q: quit",
+                            "P: start empty box | N: next after Finish | B: silence | Q: quit",
                             (8, 25),
                             0,
                             0.55,
@@ -519,8 +547,8 @@ def run(args, ap, lights, resources):
                 last_record = row
             if key in (ord("q"), 27):
                 break
-            if key == ord("p") and not active:
-                lights.update()
+            if key == ord("p") and not active and lights.final_result is None:
+                lights.reset()
                 active = True
                 pipeline = Pipeline(
                     ROOT,
@@ -530,9 +558,37 @@ def run(args, ap, lights, resources):
                     colors=args.color_config,
                 )
                 start = time.perf_counter()
-            if key == ord("n") and active:
+            if key == ord("f") and active:
+                pack = (
+                    pipeline.counter.snapshot(now)
+                    if pipeline.counter
+                    else pipeline.ledger.snapshot()
+                )
+                status = inspection_result(
+                    pack["recipe"],
+                    pack["counts"],
+                    ready=pack["ready"],
+                    reviews=pack["reviews"],
+                    framing_warning=(last_record or {}).get("framing_warning", ""),
+                )
+                lights.finish(status)
+                pipeline.ledger.events.append(
+                    dict(
+                        kind="box_finished",
+                        seconds=now,
+                        status=status,
+                        counts=dict(pack["counts"]),
+                        recipe=dict(pack["recipe"]),
+                    )
+                )
+                print(json.dumps(dict(final_result=status, counts=pack["counts"])), flush=True)
+                active = False
+            if key == ord("b"):
+                lights.silence()
+            if key == ord("n") and (active or lights.final_result is not None):
                 pending_reset = True
-                lights.update()
+                active = True
+                lights.reset()
             if key == ord("u") and active:
                 pipeline.ledger.undo(now)
                 lights.update(

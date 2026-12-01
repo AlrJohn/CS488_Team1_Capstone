@@ -5,6 +5,7 @@ CS488 Capstone, Team 1.
 
 import sys
 import csv
+import json
 from history_store import FIELDNAMES
 from branding import logo_label
 from pathlib import Path
@@ -311,18 +312,22 @@ class InspectionHistory(QWidget):
 
         if hasattr(self, "_records") and row < len(self._records):
             record = self._records[row]
-            for key in (
-                "Recipe",
-                "Mode",
-                "Expected Red",
-                "Expected Green",
-                "Expected Blue",
-                "Observed Red",
-                "Observed Green",
-                "Observed Blue",
-            ):
+            for key in ("Recipe", "Mode"):
                 if record.get(key, "") != "":
                     details.append(f"{key}: {record[key]}")
+            for kind in ("Expected", "Observed"):
+                if record.get(kind + " JSON"):
+                    values = json.loads(record[kind + " JSON"])
+                    details.append(
+                        kind
+                        + ": "
+                        + ", ".join(f"{name}: {amount}" for name, amount in values.items())
+                    )
+                else:
+                    for color in ("Red", "Green", "Blue"):
+                        key = kind + " " + color
+                        if record.get(key, "") != "":
+                            details.append(f"{key}: {record[key]}")
         QMessageBox.information(self, "Inspection Details", "\n".join(details))
 
     def export_history(self):

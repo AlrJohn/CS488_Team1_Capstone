@@ -10,7 +10,7 @@ select = ["E101", "E701", "E702", "E703", "E9", "F821", "N801", "N802", "N803", 
 
 [tool.ruff.lint.pep8-naming]
 # These names are callbacks defined by Python's unittest, Qt and OpenCV.
-ignore-names = ["setUp", "tearDown", "resizeEvent", "closeEvent", "isOpened"]
+ignore-names = ["setUp", "tearDown", "resizeEvent", "closeEvent", "isOpened", "mousePressEvent"]
 
 [tool.pytest.ini_options]
 testpaths = ["vision/tests", "UI_Design/corrected/tests"]

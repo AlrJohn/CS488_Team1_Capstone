@@ -65,5 +65,8 @@
     1280,
     720
   ],
-  "placement_verified": false
+  "placement_verified": false,
+  "indicators": {
+    "buzzer_pulse_seconds": 2.0
+  }
 }

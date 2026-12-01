@@ -58,6 +58,18 @@ class CameraWorker(QThread):
         """Freeze before publishing the authoritative counts for Finish Box."""
         self._commands.put(("finish", None))
 
+    def finish_result(self, status):
+        """Publish the result only after the GUI has saved its history row."""
+        self._commands.put(("result", status))
+
+    def silence_alarm(self):
+        """Queue a sound-only acknowledgment without editing the carton."""
+        self._commands.put(("silence", None))
+
+    def calibrate(self, action):
+        """Serialize calibration actions with model processing."""
+        self._commands.put(("calibrate", action))
+
     def undo(self):
         """Queue the terminal counter's undo operation."""
         self._commands.put(("undo", None))
@@ -76,12 +88,22 @@ class CameraWorker(QThread):
         return not self.isRunning() or self.wait(10000)
 
     def run(self):
-        """Capture and analyze continuously, limiting only GUI updates."""
+        """Own capture/model/output resources and serialize all operator commands.
+
+        Commands run before the next camera read. Finish freezes analysis before
+        its authoritative snapshot is emitted; a later result command follows
+        successful history saving. Paused previews still service the alarm timer.
+        Calibration uses the same ownership loop with a setup-only engine.
+
+        At most one preview waits for Qt to consume it. Active analysis continues
+        when drawing is skipped. Camera, model and cleanup failures are reported
+        through camera_error, and finally releases the camera even if close fails.
+        """
         cap = engine = None
         active = started_box = False
         began = time.perf_counter()
         last_preview = float("-inf")
-        counts = {"Red": 0, "Green": 0, "Blue": 0}
+        counts = {}
         metadata = {"ready": False}
         try:
             opener = self._camera_opener or import_pi_modules(self.root)[3]
@@ -93,8 +115,11 @@ class CameraWorker(QThread):
                 float(self.settings["camera_fps"]),
             )
             engine = self._engine_factory(self.root, **self.engine_options)
+            if getattr(engine, "calibrating", False):
+                camera_info = engine.prepare_camera(cap, camera_info)
             engine.start(camera_info=camera_info)
             counts, metadata = engine.snapshot()
+            active = bool(getattr(engine, "calibrating", False))
             while not self._stop.is_set():
                 now = time.perf_counter() - began
                 while not self._commands.empty():
@@ -109,6 +134,12 @@ class CameraWorker(QThread):
                     elif command == "finish":
                         active = False
                         engine.pause(True)
+                    elif command == "result":
+                        engine.finish_result(value)
+                    elif command == "silence":
+                        engine.silence_alarm()
+                    elif command == "calibrate":
+                        engine.calibration_action(value, now)
                     elif command == "undo":
                         engine.undo(now)
                     elif command == "verify":
@@ -135,6 +166,7 @@ class CameraWorker(QThread):
                         frame, now, render=render, read_ms=(read_end - read_start) * 1000
                     )
                 else:
+                    counts, metadata = engine.snapshot(now)
                     overlay = engine.preview(frame) if render else None
                 if render:
                     self._preview_pending.set()

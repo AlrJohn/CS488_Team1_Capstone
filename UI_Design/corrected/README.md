@@ -13,9 +13,13 @@ python -m pip install -r UI_Design/corrected/requirements.txt
 python UI_Design/corrected/main.py --backend hailo --source 0 --gpio --gpio-active-low
 ```
 
-`--gpio` enables the stack light; `--gpio-active-low` uses the existing low-trigger relay wiring. For a camera-only test, leave both flags out. Pin assignments stay in `vision/pi/stack_lights.py`: BCM17 red, BCM27 yellow and BCM22 green. This connects the existing three lights; it does not add buzzer control.
+`--gpio` enables the stack light; `--gpio-active-low` uses the existing low-trigger relay wiring. For a camera-only test, leave both flags out. Pin assignments stay in `vision/pi/stack_lights.py`: BCM17 red, BCM27 yellow and BCM22 green. BCM4 / physical pin 7 controls the buzzer through relay IN4. Final FAIL pulses the buzzer and holds red until the next box.
 
 Close `run.py` and any GPIO test before Production Run. Only one program should own the camera, Hailo and relay pins. This UI needs a desktop display; an ordinary SSH terminal alone will not show it. `--windowed` opens a resizable window. Escape closes the application and releases its hardware.
+
+## Add or calibrate colors
+
+Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect every color, Fit, verify fresh movements of every color, then Save & Use. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
 
 ## Run a box
 
@@ -25,6 +29,7 @@ Close `run.py` and any GPIO test before Production Run. Only one program should 
 4. Yellow means setup, incomplete counts or waiting for confirmation. Green follows the shared counter's ready decision. Red means over target or review. A matching total alone is not enough for green.
 5. **Pause** retains counts and stops analysis while preview continues. Keep cans still during a pause; movement during that time is not inspected. **Undo** reverses the last ledger count action. **Review** clears review flags after checking the actual carton; it does not edit quantities.
 6. Press **Finish Box**. The worker freezes counting and sends its final snapshot before history is saved. An exact, ready recipe saves as PASS; mismatched counts save as FAIL; matching counts with pending checks, framing warnings or review save as REVIEW.
+   Saved FAIL holds red and sounds a short pulse; saved REVIEW holds red silently. **Silence** stops an active pulse without changing the result. The default duration is two seconds, configurable under `runtime.json` → `indicators.buzzer_pulse_seconds` or with `--buzzer-seconds`.
 7. Position the next carton, clear the area, then press **Start Next Box**. This resets counts and tracking together. Counting never restarts automatically while a result dialog is open.
 
 The existing assumption still applies: a confirmed can in the counting area is treated as packed. The camera does not verify release inside the carton. Stop/Back to Home closes the hardware; an unsaved box with counts prompts before leaving.
@@ -82,7 +87,9 @@ Qt Designer pages -> main.py -> worker.py
 | `history_store.py` | Save one completed carton to CSV. |
 | `widget.py` | History table, details and CSV export. Matched counts/differences compare quantities, rather than measuring physically defective cans. |
 | `station_settings.json` | Camera source, dimensions, format, requested FPS and preview limit. |
-| `Yards*Can.webp` | Can pictures on the recipe screen. |
+| `color_setup.py` | Touchscreen collection and fresh verification using the production model and shared sampler. |
+| `profile_store.py` | Remember the selected verified profile between launches. |
+| `Yards*Can.webp` | Retained Designer image assets; recipe quantities use a dynamic color table. |
 | `yards_logo.png` | Shared logo on Home, Configure Batch, Recipe Selection, Production Run and Inspection History. Header positions are arranged in `main.py` and the history layout in `widget.py`. |
 | `tests/test_integration.py` | Hardware-free tests of the adapter, worker and controls. |
 
@@ -95,6 +102,8 @@ The worker analyzes every image it reads while limiting preview updates to 10 FP
 History goes to `UI_Design/corrected/local/inspection_history.csv`. Production sessions save settings, per-frame observations/timing, pack events and a summary under `vision/runs/pi-ui/<session>/`. Images and videos are not recorded by this UI. These output folders are ignored by Git.
 
 Before pulling onto a Pi with local edits, follow [the Pi update instructions](../../vision/pi/UPDATING.md). Preserve campus HSV and rotation changes. Keep the existing `.hef` and its matching identity JSON in `vision/models/`; the UI checks the same model identity as the terminal runner.
+
+History retains legacy RGB columns and adds `Expected JSON` and `Observed JSON` containing every color. Older CSV files receive a backup before an atomic schema migration. New history and exports preserve additional quantities.
 
 ## Verification
 

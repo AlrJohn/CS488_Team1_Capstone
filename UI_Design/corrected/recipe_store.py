@@ -6,35 +6,36 @@ CS488 Capstone, Team 1.
 import json
 from pathlib import Path
 
-COLORS = ("Red", "Green", "Blue")
+# Import through the shared adapter so launching from any folder works.
+from vision_runtime import display_colors
+from common.color_registry import quantities, DEFAULT_COLORS
 
 
-def validate_recipe(recipe):
-    """Require a positive total and a nonnegative integer for each can color."""
-    if set(recipe) != set(COLORS):
-        raise ValueError("A recipe needs Red, Green and Blue quantities.")
-    if any(type(recipe[color]) is not int or recipe[color] < 0 for color in COLORS):
-        raise ValueError("Recipe quantities must be whole numbers of zero or more.")
-    if sum(recipe.values()) == 0:
-        raise ValueError("A recipe must contain at least one can.")
-    return dict(recipe)
+def validate_recipe(recipe, colors=DEFAULT_COLORS):
+    """Validate registered quantities and return the labels shown on the screen.
+
+    Missing registered colors become zero. They remain detectable, so a can
+    excluded from this recipe still appears as an unexpected color at Finish.
+    Unknown names and negative, fractional or boolean quantities are rejected.
+    """
+    return display_colors(quantities(recipe, colors, positive=True))
 
 
-def load_recipes(path, default):
+def load_recipes(path, default, colors=DEFAULT_COLORS):
     """Always read the station recipe from the current runtime configuration."""
-    recipes = {"Station Recipe": validate_recipe(default)}
+    recipes = {"Station Recipe": validate_recipe(default, colors)}
     path = Path(path)
     if path.is_file():
         saved = json.loads(path.read_text(encoding="utf-8"))
         for name, recipe in saved.items():
             if name != "Station Recipe":
-                recipes[name] = validate_recipe(recipe)
+                recipes[name] = validate_recipe(recipe, colors)
     return recipes
 
 
-def save_recipes(path, recipes):
+def save_recipes(path, recipes, colors=DEFAULT_COLORS):
     """Replace the local recipe file only after the new contents are complete."""
-    saved = {name: validate_recipe(recipe) for name, recipe in recipes.items()}
+    saved = {name: validate_recipe(recipe, colors) for name, recipe in recipes.items()}
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")

@@ -19,7 +19,8 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
-from .settings import COLORS, Settings
+from .settings import Settings
+from .color_registry import DEFAULT_COLORS, color_names
 
 
 @dataclass
@@ -183,12 +184,15 @@ def fit_profile(base, samples, seeds, policy):
 
     Samples come only from the collection phase. Verification frames are never
     supplied to this function. Hue centers are circular medians around the seed;
-    percentiles tolerate a small number of noisy pixels. All three colors are
+    percentiles tolerate a small number of noisy pixels. All registered colors are
     fitted together so widening one range cannot silently overlap another.
     """
     settings = Settings.from_dict(base)
+    names = color_names(samples)
+    if set(base["colors"]) - set(names):
+        raise ValueError("Collect every existing registered color before fitting.")
     pixels, centers = {}, {}
-    for name in COLORS:
+    for name in names:
         if len(samples.get(name, [])) < policy.collection_frames or name not in seeds:
             raise ValueError("Collect all required views of " + name + " first.")
         pixels[name] = np.concatenate(samples[name])
@@ -201,7 +205,11 @@ def fit_profile(base, samples, seeds, policy):
             )
             % 180
         )
-        if abs(float(hue_delta(centers[name], base["colors"][name]["hue"]))) > policy.max_hue_shift:
+        if (
+            name in base["colors"]
+            and abs(float(hue_delta(centers[name], base["colors"][name]["hue"])))
+            > policy.max_hue_shift
+        ):
             raise ValueError(
                 name + ": hue shifted too far. Check the selected color, patch and lighting."
             )
@@ -210,10 +218,11 @@ def fit_profile(base, samples, seeds, policy):
     # including when the input was an older/partial station configuration.
     profile["interior_sampling"] = asdict(settings.interior_sampling)
     profile["side_sampling"] = asdict(settings.side_sampling)
-    for name in COLORS:
+    for name in names:
         values, center = pixels[name], centers[name]
         separation = min(
-            abs(float(hue_delta(center, centers[other]))) for other in COLORS if other != name
+            (abs(float(hue_delta(center, centers[other]))) for other in names if other != name),
+            default=90,
         )
         cap = min(policy.max_hue_tolerance, math.floor(separation / 2) - 1)
         if cap < policy.min_hue_tolerance:
@@ -261,20 +270,23 @@ def fit_profile(base, samples, seeds, policy):
 class Verification:
     """Count all fresh verification observations, including unknown/missing cans."""
 
-    def __init__(self, expected, policy):
+    def __init__(self, expected, policy, colors=DEFAULT_COLORS):
         """Start fresh per-color verification counters for a proposed color profile."""
+        self.colors = color_names(colors)
+        if expected not in self.colors:
+            raise ValueError("Verification needs a registered expected color.")
         self.expected, self.policy, self.votes = expected, policy, Counter()
 
     def add(self, predicted):
         """Record one scheduled observation; never omit a failed recognition."""
         if sum(self.votes.values()) < self.policy.verification_frames:
-            self.votes[predicted if predicted in COLORS else "unknown"] += 1
+            self.votes[predicted if predicted in self.colors else "unknown"] += 1
 
     def summary(self):
         """Return frame accuracy and the configured pass decision."""
         total = sum(self.votes.values())
         correct = self.votes[self.expected]
-        wrong = sum(self.votes[name] for name in COLORS if name != self.expected)
+        wrong = sum(self.votes[name] for name in self.colors if name != self.expected)
         passed = (
             total >= self.policy.verification_frames
             and correct / max(1, total) >= self.policy.minimum_verification_accuracy
@@ -292,15 +304,16 @@ class Verification:
 
 
 def save_profile(folder, profile, verification, report):
-    """Save a new local profile only after all three fresh sequences pass.
+    """Save a new local profile only after all registered colors pass fresh sequences.
 
     An exclusive create prevents overwriting any existing profile. Only compact
     settings/metrics are saved; no camera images or sampled pixel arrays.
     """
-    if set(verification) != set(COLORS) or not all(
+    names = tuple(Settings.from_dict(profile).colors)
+    if set(verification) != set(names) or not all(
         item.summary()["passed"] for item in verification.values()
     ):
-        raise ValueError("Verify all three colors before saving.")
+        raise ValueError("Verify every registered color before saving.")
     Settings.from_dict(profile)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -309,7 +322,7 @@ def save_profile(folder, profile, verification, report):
     result["calibration"] = dict(
         report,
         saved_utc=stamp,
-        verification={name: verification[name].summary() for name in COLORS},
+        verification={name: verification[name].summary() for name in names},
         scope="Session color calibration; not a production acceptance test",
     )
     path = folder / f"colors-{stamp}-{uuid4().hex[:8]}.json"

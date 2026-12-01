@@ -6,8 +6,6 @@ CS488 Capstone, Team 1.
 from dataclasses import dataclass, field
 import math
 
-COLORS = ("red", "green", "blue")
-
 
 @dataclass
 class Boundary:
@@ -166,7 +164,7 @@ class RoiCounter:
         pending = track.defect.pending
         if not pending or track.blocked:
             return
-        if qualified in COLORS and qualified == track.qualified_color and side == 1:
+        if qualified in self.ledger.colors and qualified == track.qualified_color and side == 1:
             event = self.ledger.apply(
                 pending["event_id"],
                 {qualified: 1},
@@ -239,12 +237,12 @@ class RoiCounter:
                 track.first_side = side
             if inside and side == -1:
                 track.roi_seen_at = now
-                if item["color"] in COLORS:
+                if item["color"] in self.ledger.colors:
                     track.roi_color_hits += 1
                 if item.get("confidence", 0) >= 0.8:
                     track.roi_strong_hits += 1
             qualified = confirmed.get(identity, confirmed.get(str(identity), {})).get("color")
-            if qualified in COLORS:
+            if qualified in self.ledger.colors:
                 if (
                     track.counted
                     and track.qualified_color is not None
@@ -259,7 +257,7 @@ class RoiCounter:
             # The narrow strip to the left monitors rejects, not fresh picks.
             # A track first seen there cannot re-enter and inflate the box count.
             if track.first_side == 1:
-                if qualified in COLORS:
+                if qualified in self.ledger.colors:
                     self.ledger.apply(
                         f"T{identity}/defect-side-excluded",
                         {qualified: 1},
@@ -292,7 +290,7 @@ class RoiCounter:
                 not track.counted
                 and not track.defect.pending
                 and side == -1
-                and qualified in COLORS
+                and qualified in self.ledger.colors
                 and recently_inside
             ):
                 self.ledger.apply(

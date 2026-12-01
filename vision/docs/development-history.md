@@ -18,6 +18,8 @@ We began with a color-only camera prototype, then changed the detector because g
 | Integrated touchscreen, November 12 | Connected recipes, production controls, preview, history and branding to the existing Pi pipeline | [Current HMI](../../UI_Design/corrected/README.md); the UI and terminal runner share color, tracking, count and light rules. |
 | Development cleanup, November 13 | Removed unused UI copies and retired launchers, applied agreed code conventions and expanded regression checks | Current entry points remain stable. [Coding conventions](coding-conventions.md), [deployment](deployment.md) and [tests](testing.md) describe the baseline entering verification. |
 
+| Color and alarm update, December 1 | Registered colors beyond RGB, live touchscreen setup, complete recipe/history quantities and the fourth relay | Yellow is the next physical color trial. Final FAIL pulses the buzzer and holds red. The [release checks](release-tests-2026-12-01.md) separate automated results from the pending Pi trial. |
+
 ## Names and versions
 
 `camera-v1` identifies the trained checkpoint. `V4` identifies the current ROI/defect counting policy. `YOLOv8n-seg` identifies the neural-network architecture. These names describe different parts of the system; they are not interchangeable release numbers.

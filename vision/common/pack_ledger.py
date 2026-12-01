@@ -5,33 +5,38 @@ CS488 Capstone, Team 1.
 
 import math
 
-COLORS = ("red", "green", "blue")
+from .color_registry import DEFAULT_COLORS, color_names, quantities
 
 
 class PackLedger:
     """Store one carton's recipe, cumulative transactions and review messages."""
 
-    def __init__(self, recipe=None):
-        """Validate the recipe and initialize an empty first carton."""
-        self.recipe = self._quantities(recipe or dict.fromkeys(COLORS, 4))
+    def __init__(self, recipe=None, *, colors=None):
+        """Validate a recipe and initialize an empty first carton.
+
+        Args:
+            recipe: Target quantities keyed by registered color names. Omitted
+                registered colors have zero targets and remain detectable.
+            colors: Ordered color registry from the active profile. The default
+                preserves existing RGB callers.
+        Raises:
+            ValueError: A name is unregistered, a quantity is invalid, or the
+                complete recipe has no cans.
+        """
+        self.colors = color_names(DEFAULT_COLORS if colors is None else colors)
+        self.recipe = self._quantities(dict.fromkeys(self.colors, 4) if recipe is None else recipe)
         if not sum(self.recipe.values()):
             raise ValueError("Recipe must contain at least one can")
         self.box = 1
-        self.counts = dict.fromkeys(COLORS, 0)
+        self.counts = dict.fromkeys(self.colors, 0)
         self.events = []
         self.reviews = []
         self._seen = {}
         self._transactions = []
 
-    @staticmethod
-    def _quantities(value):
+    def _quantities(self, value):
         """Validate nonnegative integer quantities and fill missing colors with zero."""
-        if not isinstance(value, dict) or set(value) - set(COLORS):
-            raise ValueError("Quantities use red, green and blue only")
-        result = {c: value.get(c, 0) for c in COLORS}
-        if any(type(n) is not int or n < 0 for n in result.values()):
-            raise ValueError("Can quantities must be nonnegative integers")
-        return result
+        return quantities(value, self.colors)
 
     @staticmethod
     def _time(timestamp):
@@ -79,13 +84,13 @@ class PackLedger:
         if type(box) is not int or box != self.box:
             raise ValueError("Transfer belongs to a different box")
         key = (box, event_id)
-        payload = (direction, tuple(quantities[c] for c in COLORS))
+        payload = (direction, tuple(quantities[c] for c in self.colors))
         if key in self._seen:
             previous_payload, event = self._seen[key]
             if previous_payload != payload:
                 raise ValueError("Event ID reused for a different transfer")
             return event
-        updated = {c: self.counts[c] + direction * quantities[c] for c in COLORS}
+        updated = {c: self.counts[c] + direction * quantities[c] for c in self.colors}
         if any(n < 0 for n in updated.values()):
             self.review(
                 "Defect removal exceeds counted cans; verify this box before continuing", timestamp
@@ -119,7 +124,8 @@ class PackLedger:
             return None
         previous = self._transactions[-1]
         updated = {
-            c: self.counts[c] - previous["direction"] * previous["quantities"][c] for c in COLORS
+            c: self.counts[c] - previous["direction"] * previous["quantities"][c]
+            for c in self.colors
         }
         if any(n < 0 for n in updated.values()):
             self.review(
@@ -147,7 +153,7 @@ class PackLedger:
         """Return counts and readiness; unresolved evidence prevents a green result."""
         if self.reviews:
             status = "REVIEW"
-        elif any(self.counts[c] > self.recipe[c] for c in COLORS):
+        elif any(self.counts[c] > self.recipe[c] for c in self.colors):
             status = "OVER TARGET"
         elif self.counts != self.recipe:
             status = "IN PROGRESS"
@@ -171,7 +177,7 @@ class PackLedger:
         closed = self.snapshot()
         self._log("box_closed", timestamp, final=closed)
         self.box += 1
-        self.counts = dict.fromkeys(COLORS, 0)
+        self.counts = dict.fromkeys(self.colors, 0)
         self.reviews.clear()
         self._transactions.clear()
         self._log("new_box", timestamp)

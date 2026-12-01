@@ -7,8 +7,7 @@ import cv2
 import numpy as np
 
 from .settings import InteriorSampling, SideSampling
-
-COLORS = ("red", "green", "blue")
+from .color_registry import DEFAULT_COLORS as COLORS
 
 
 def _measure_colors(
@@ -21,12 +20,12 @@ def _measure_colors(
     sufficient evidence by itself. No pixels outside the mask can vote.
     """
     count = int(np.count_nonzero(sample))
-    votes = dict.fromkeys(COLORS, 0)
+    votes = dict.fromkeys(settings.colors, 0)
     matches = {}
     if count:
         pixels = hsv[sample]
         hue = pixels[:, 0].astype(np.int16)
-        for name in COLORS:
+        for name in settings.colors:
             limits = settings.colors[name]
             delta = np.abs(hue - limits.hue)
             matches[name] = (

@@ -5,11 +5,10 @@ CS488 Capstone, Team 1.
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 import time
 from common.geometry import Boxes, restore_view
 from common.color_analysis import sample_colors
-from common.settings import InteriorSampling, SideSampling
+from common.settings import Settings
 from common.instance_quality import deduplicate
 from common.instance_memory import context_area, clipped_edges
 from common.pack_ledger import PackLedger
@@ -21,26 +20,40 @@ class Pipeline:
     """Combine Pi inference, mask colors, physical tracking and carton counting."""
 
     def __init__(self, root, backend, *, view=None, runtime=None, colors=None, recipe=None):
-        """Load station settings; an HMI recipe overrides only this session's target."""
+        """Load station settings and connect the registered colors to an empty ledger.
+
+        Args:
+            root: Vision directory used to resolve default configurations.
+            backend: Open inference adapter implementing predict(frame).
+            view: Optional JSON path for normalized ROI and defect geometry.
+            runtime: Optional JSON path for inference, tracking and target settings.
+            colors: Optional complete color-profile JSON path.
+            recipe: Session targets; None uses runtime expected_recipe.
+        Raises:
+            OSError: A selected configuration cannot be read.
+            ValueError: Color definitions or recipe quantities are invalid.
+
+        Model ownership stays with the caller. New Box rebuilds tracking and
+        preserves these settings; it does not reload or retrain the model.
+        """
         self.root = Path(root)
         self.backend = backend
         self.config = json.loads(Path(runtime or self.root / "configs/runtime.json").read_text())
         self.view = json.loads(Path(view or self.root / "configs/view.json").read_text())
         colors = json.loads(Path(colors or self.root / "configs/colors.json").read_text())
-        self.settings = SimpleNamespace(
-            colors={k: SimpleNamespace(**v) for k, v in colors["colors"].items()},
-            side_sampling=SideSampling(**colors.get("side_sampling", {})),
-            interior_sampling=InteriorSampling(**colors.get("interior_sampling", {})),
+        self.settings = Settings.from_dict(colors)
+        self.ledger = PackLedger(
+            self.config["expected_recipe"] if recipe is None else recipe,
+            colors=self.settings.colors,
         )
-        self.ledger = PackLedger(self.config["expected_recipe"] if recipe is None else recipe)
         self.counter = None
-        self.observer = RoiObserver(self.config["tracker"])
+        self.observer = RoiObserver(self.config["tracker"], colors=self.settings.colors)
         self.roi = None
 
     def new_box(self, now):
         """Reset tracking and the counter together, returning the closed carton status."""
         closed = self.ledger.new_box(now)
-        self.observer = RoiObserver(self.config["tracker"])
+        self.observer = RoiObserver(self.config["tracker"], colors=self.settings.colors)
         self.counter = None
         return closed
 
@@ -90,9 +103,10 @@ class Pipeline:
             observation["context_edges"] = clipped_edges(
                 context_box, (context_height, context_width)
             )
-            known = observation["color"] in ("red", "green", "blue") or confirmed.get(
-                observation["track_id"], {}
-            ).get("color") in ("red", "green", "blue")
+            known = (
+                observation["color"] in self.settings.colors
+                or confirmed.get(observation["track_id"], {}).get("color") in self.settings.colors
+            )
             if observation["inside_roi"] and known:
                 if observation["context_edges"]:
                     warnings.append(

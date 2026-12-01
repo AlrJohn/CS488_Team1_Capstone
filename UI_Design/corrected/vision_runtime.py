@@ -21,7 +21,11 @@ import numpy as np
 
 BASE = Path(__file__).resolve().parent
 VISION_ROOT = BASE.parents[1] / "vision"
-COLORS = ("red", "green", "blue")
+for folder in (VISION_ROOT, VISION_ROOT / "pi"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+from common.color_registry import color_id, display_name, color_bgr, inspection_result
+
 PALETTE = {
     "red": (0, 0, 255),
     "green": (0, 230, 0),
@@ -59,7 +63,7 @@ def import_pi_modules(root):
 
 def display_colors(values):
     """Translate the shared lowercase recipe into the Designer label names."""
-    return {color.capitalize(): int(values.get(color, 0)) for color in COLORS}
+    return {display_name(color): int(value) for color, value in values.items()}
 
 
 def inspection_status(expected, observed, metadata):
@@ -82,7 +86,7 @@ def draw_vision_frame(frame, row, masks, defect_exit_x):
     x, y, width, height = map(int, row["roi_xywh"])
     region = view[y : y + height, x : x + width]
     for observation, mask in zip(row["observations"], masks):
-        color = PALETTE.get(observation["color"], PALETTE["unknown"])
+        color = color_bgr(observation["color"], row.get("color_ranges"))
         mask = np.asarray(mask, dtype=np.uint8)
         mx, my, mw, mh = cv2.boundingRect(mask)
         if mw and mh:
@@ -125,15 +129,45 @@ class VisionEngine:
         gpio_active_low=False,
         gpio_chip=None,
         output=None,
+        buzzer_seconds=None,
+        calibration_config=None,
         module_loader=import_pi_modules,
     ):
-        """Initialize session configuration and lazy hardware ownership for the worker."""
+        """Prepare one session without opening hardware.
+
+        Args:
+            root: Repository vision folder containing configs, models and runs.
+            backend: hailo, onnx or automatic selection from available model files.
+            model: Optional model path with its matching identity JSON.
+            config_dir: Alternative folder for runtime, colors and view JSON files.
+            runtime: Individual runtime override, ahead of config_dir.
+            colors: Complete color profile override, including calibration metadata.
+            view: Individual ROI/defect geometry override.
+            recipe: Optional session targets, validated against registered colors.
+            gpio: Claim physical indicator lines only when true.
+            gpio_active_low: Use the verified low-trigger relay interface.
+            gpio_chip: Optional RP1 device number; the driver still checks its label.
+            output: Private session-log folder; defaults to vision/runs/pi-ui.
+            buzzer_seconds: Pulse override; None reads the runtime's indicator setting.
+            calibration_config: Capture/fitting policy used by the setup subclass.
+            module_loader: Adapter factory for production modules or isolated tests.
+
+        start performs file validation and resource acquisition. close releases
+        partially opened resources as well as a fully running session.
+        """
         self.root = Path(root).resolve()
         self.backend_name = backend
         self.model_path = Path(model) if model else None
         self.paths = configuration_paths(self.root, config_dir, runtime, colors, view)
-        self.recipe = None if recipe is None else {k.lower(): v for k, v in recipe.items()}
-        self.gpio_options = dict(enabled=gpio, active_low=gpio_active_low, chip=gpio_chip)
+        self.calibration_path = (
+            Path(calibration_config)
+            if calibration_config
+            else self.root / "configs/calibration.json"
+        )
+        self.recipe = None if recipe is None else {color_id(k): v for k, v in recipe.items()}
+        self.gpio_options = dict(
+            enabled=gpio, active_low=gpio_active_low, chip=gpio_chip, pulse_seconds=buzzer_seconds
+        )
         self.output = Path(output) if output else self.root / "runs" / "pi-ui"
         self._module_loader = module_loader
         self.backend = self.pipeline = self.lights = None
@@ -160,7 +194,12 @@ class VisionEngine:
                 name: json.loads(path.read_text(encoding="utf-8"))
                 for name, path in self.paths.items()
             }
+            self.color_ranges = configurations["colors"]["colors"]
             self.config = configurations["runtime"]
+            if self.gpio_options["pulse_seconds"] is None:
+                self.gpio_options["pulse_seconds"] = self.config.get("indicators", {}).get(
+                    "buzzer_pulse_seconds", 2.0
+                )
             if type(self.config.get("rotate_180")) is not bool:
                 raise VisionSetupError("runtime.json needs rotate_180 set to true or false.")
             chosen = self.backend_name
@@ -243,6 +282,7 @@ class VisionEngine:
 
     def snapshot(self, now=0.0):
         """Read counts from the shared ledger, including pending/review status."""
+        self.lights.service()
         self._snapshot_time = now
         pack = (
             self.pipeline.counter.snapshot(now)
@@ -259,6 +299,8 @@ class VisionEngine:
             box=pack["box"],
             total=pack["total"],
             stack_light=self.lights.state,
+            final_result=self.lights.final_result,
+            buzzer_active=self.lights.buzzer,
             framing_warning=(self._last or {}).get("framing_warning", ""),
             timing_ms=(self._last or {}).get("timing_ms", {}),
             processed_fps=(self._last or {}).get("processed_fps", 0.0),
@@ -270,6 +312,7 @@ class VisionEngine:
         started = time.perf_counter()
         frame = self.orient(frame)
         row, masks = self.pipeline.process(frame, now)
+        row["color_ranges"] = self.color_ranges
         self.lights.update(row["pack"])
         counted = time.perf_counter()
         self._times.append(time.perf_counter())
@@ -302,10 +345,30 @@ class VisionEngine:
 
     def new_box(self, now):
         """Clear tracking and counts only after the operator requests a new box."""
+        self.lights.reset()
         self.pipeline.new_box(now)
         self._last = None
         self._times.clear()
         self.lights.update()
+
+    def finish_result(self, status):
+        """Hold a successfully saved result and pulse the alarm on final FAIL.
+
+        Args:
+            status: PASS, FAIL or REVIEW, assigned from the worker's frozen
+                snapshot and saved to history before this command is queued.
+        Raises:
+            ValueError: The status is invalid or replaces an already held result.
+            OSError: The GPIO write fails; the worker then closes its resources.
+
+        This command changes indicators only. It never edits counts or resumes
+        processing. New Box clears the held result through lights.reset().
+        """
+        self.lights.finish(status)
+
+    def silence_alarm(self):
+        """Stop sound while retaining the saved result and red light."""
+        self.lights.silence()
 
     def pause(self, paused):
         """Show yellow while counting is paused, retaining the current box."""
@@ -345,6 +408,8 @@ class VisionEngine:
             if self.folder and self.pipeline:
                 summary = dict(
                     processed_frames=self.processed,
+                    final_result=self.lights.final_result,
+                    indicators=self.lights.metadata(),
                     failure=self._failure,
                     recording_status="failed" if self._failure else "complete",
                     final=(

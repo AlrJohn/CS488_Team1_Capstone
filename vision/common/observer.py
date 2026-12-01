@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from types import SimpleNamespace
 from .vendor.trackers.byte_tracker import BYTETracker
 from .instance_memory import InstanceMemory, clipped_edges
+from .color_registry import DEFAULT_COLORS, color_names
 
 IterableSimpleNamespace = SimpleNamespace
 TRACKER = {
@@ -86,10 +87,11 @@ live = SimpleNamespace(Observer=Observer)
 class RoiObserver:
     """Use ByteTrack hints plus physical-instance history across identity changes."""
 
-    def __init__(self, parameters, *, clear_frames=3, clear_seconds=0.35):
+    def __init__(self, parameters, *, clear_frames=3, clear_seconds=0.35, colors=DEFAULT_COLORS):
         """Create raw tracking, physical memory and empty-area retirement state."""
         self.inner = live.Observer(parameters)
-        self.memory = InstanceMemory()
+        self.colors = color_names(colors)
+        self.memory = InstanceMemory(colors=self.colors)
         self.index = 0
         self.group = 1
         self.clear_frames = clear_frames
@@ -113,9 +115,7 @@ class RoiObserver:
             item["roi_group"] = self.group
             item["roi_edges"] = clipped_edges(box, (h, w))
             color = confirmed.get(item["track_id"], {}).get("color")
-            if item["inside_roi"] and (
-                item["color"] in ("red", "green", "blue") or color in ("red", "green", "blue")
-            ):
+            if item["inside_roi"] and (item["color"] in self.colors or color in self.colors):
                 busy = True
         if not busy:
             if not self.empty_frames:

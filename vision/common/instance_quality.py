@@ -49,11 +49,11 @@ def target_status(confirmed, recipe):
     """Describe confirmed visible colors relative to a requested presence pattern."""
     counts = Counter(item["color"] for item in confirmed.values())
     expected = Counter({c: n for c, n in recipe.items() if n})
-    known = Counter({c: counts[c] for c in ("red", "green", "blue") if counts[c]})
+    known = Counter({c: counts[c] for c in counts if c != "unknown" and counts[c]})
     if counts == expected:
         return "TARGET PATTERN CONFIRMED"
     if known == expected and counts["unknown"]:
         return "TARGETS OBSERVED / REVIEW: UNKNOWN EXTRA"
-    if any(counts[c] > recipe[c] for c in ("red", "green", "blue")):
+    if any(counts[c] > recipe.get(c, 0) for c in known):
         return "REVIEW: EXTRA COLORED CANDIDATE"
     return "WAIT: NEED MORE TARGET EVIDENCE"
