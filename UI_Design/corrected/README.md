@@ -19,7 +19,15 @@ Close `run.py` and any GPIO test before Production Run. Only one program should 
 
 ## Add or calibrate colors
 
-Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect one or more colors, Fit, verify fresh movements of the collected colors, then Save & Use. Colors you do not collect retain their saved ranges. New colors must be collected and verified before saving. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
+Open Configure Batch, then Create New. **Add New Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect one or more colors, Fit, verify fresh movements of the collected colors, then Save & Use. Colors you do not collect retain their saved ranges. New colors must be collected and verified before saving. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
+
+## Choose colors for a new recipe
+
+**Create New** starts an empty recipe. Next to **Add New Color**, use **Add existing color...** to select a color already calibrated on the station. It appears as a row with an initial quantity of one; adjust **Cans per box** as needed. Colors already in the draft are omitted from the dropdown.
+
+Each row's **Remove** button removes that color only from the current recipe. Its calibration stays registered, it can be added again, and other saved recipes are unchanged. Removed colors have a zero target when the recipe is saved, so detecting one during that recipe still counts as an unexpected color. Save Configuration requires at least one positive quantity. Adding or recalibrating a color preserves the other unsaved draft quantities.
+
+**Delete Color**, to the right of **Calibrate Colors**, opens a selector for system colors and asks for confirmation. This removes the selected unused color from the active station profile and from the current draft. Colors required by a saved recipe (including Station Recipe) cannot be deleted; the dialog lists those recipes. At least one system color must remain. The original profile is retained as a backup, and history is unchanged. The selected replacement profile is remembered across launches; an explicit `--color-config` launch option still overrides that remembered selection.
 
 ## Rename a custom recipe
 

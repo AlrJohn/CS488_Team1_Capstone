@@ -8,7 +8,7 @@ from pathlib import Path
 
 # Import through the shared adapter so launching from any folder works.
 from vision_runtime import display_colors
-from common.color_registry import quantities, DEFAULT_COLORS
+from common.color_registry import quantities, DEFAULT_COLORS, color_id
 
 
 def validate_recipe(recipe, colors=DEFAULT_COLORS):
@@ -23,13 +23,13 @@ def validate_recipe(recipe, colors=DEFAULT_COLORS):
 
 def load_recipes(path, default, colors=DEFAULT_COLORS):
     """Always read the station recipe from the current runtime configuration."""
-    recipes = {"Station Recipe": validate_recipe(default, colors)}
+    recipes = {"Station Recipe": compatible_recipe(default, colors)}
     path = Path(path)
     if path.is_file():
         saved = json.loads(path.read_text(encoding="utf-8"))
         for name, recipe in saved.items():
             if name != "Station Recipe":
-                recipes[name] = validate_recipe(recipe, colors)
+                recipes[name] = compatible_recipe(recipe, colors)
     return recipes
 
 
@@ -41,3 +41,13 @@ def save_recipes(path, recipes, colors=DEFAULT_COLORS):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(saved, indent=2), encoding="utf-8")
     temporary.replace(path)
+
+
+def compatible_recipe(recipe, colors):
+    """Drop obsolete zero targets while rejecting missing colors still required by a recipe."""
+    filtered = {
+        name: amount
+        for name, amount in recipe.items()
+        if color_id(name) in colors or type(amount) is not int or amount != 0
+    }
+    return validate_recipe(filtered, colors)

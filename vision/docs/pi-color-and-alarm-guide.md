@@ -23,13 +23,13 @@ Keep any working `--runtime-config`, `--view-config`, camera or GPIO-chip option
 
 ## Add Yellow and test it
 
-1. Open **Configure Batch**, then **Create New** to reach the recipe editor. Select **Add Color** and enter **Yellow**. Use **Calibrate Colors** when adjusting colors that are already registered.
+1. Open **Configure Batch**, then **Create New** to reach the recipe editor. Select **Add New Color** and enter **Yellow**. Use **Calibrate Colors** when adjusting colors that are already registered.
 2. Wait for the camera check and model to load. The screen shows camera-only delivery FPS separately from setup processing FPS. Inspect the feed for blur, glare and complete can visibility before collecting colors.
 3. Show one can inside the yellow area. Select its known color in the list, then click a colored part of its label. Avoid the white label, silver top and hand. The highlighted mask must belong to that can.
 4. Press **Collect** and turn the can slowly. The default collection needs 30 accepted observations. Collect Yellow; optionally repeat for any existing colors you want to recalibrate. You can calibrate just one color. Uncollected colors retain their saved ranges, and the fitter checks that new ranges do not overlap them.
 5. Press **Fit**. Show each collected color again using fresh movements, then press **Verify**. Every collected color must pass. The default verification uses 24 observations, needs at least 22 correct and allows no wrong known-color observations. Missing masks and unknown colors count as failed observations.
 6. Select **Save & Use** after all collected colors pass. The new profile is saved under `vision/configs/local/color-profiles/`. The UI remembers its path in `UI_Design/corrected/local/station_state.json`. Cancel leaves the previous profile selected.
-7. Set recipe quantities and save a named recipe. A zero quantity excludes that color from the recipe while keeping its calibration. For an initial Yellow trial, one of each RGB/Y color gives a four-can test. Move to a complete 12-can recipe once there are enough cans for independent count checks.
+7. Set recipe quantities and save a named recipe. Use **Add existing color...** for other calibrated colors and **Remove** to exclude a row without deleting its calibration. **Delete Color** removes an unused system color after confirmation; it cannot remove a color required by a saved recipe. A zero quantity excludes that color from the recipe while keeping its calibration. For an initial Yellow trial, one of each RGB/Y color gives a four-can test. Move to a complete 12-can recipe once there are enough cans for independent count checks.
 8. Open **Production Run**, clear the counting area and press **Start Box**. Pick the cans at normal speed. Check each increment, then select **Finish Box**. Include a left-side defect removal and Undo in a separate trial.
 
 Yellow label pixels and the yellow stack light have separate roles. A correctly completed recipe containing yellow cans still produces a green result. A confirmed registered color with a zero target is counted as unexpected and prevents PASS.

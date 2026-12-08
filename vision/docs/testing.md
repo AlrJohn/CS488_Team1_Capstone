@@ -65,6 +65,10 @@ After the history fixes, `python -m pytest UI_Design/corrected/tests -q` passed 
 
 These are offscreen Windows Qt checks. Native Pi file-dialog behavior, touchscreen interaction and writing to the intended USB/report location still need a station check.
 
+## Recipe color membership and deletion
+
+The updated UI suite passed **36 tests**. New checks cover adding/removing draft colors, zero targets without deleting calibration, save/restart persistence, deleting an unused color, retaining old profiles and history, protecting saved-recipe dependencies and the last system color, cancellation, profile-write failure, and preserving draft quantities through calibration. The editor was also rendered offscreen to inspect its control spacing and contrast. Live Pi touchscreen operation remains a separate check.
+
 ## Controlled camera sequence
 
 1. Check complete label visibility across the intended movement, ROI, defect line and orientation. Start with an empty count area and carton.

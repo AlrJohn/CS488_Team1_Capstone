@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QLineEdit,
     QSpinBox,
+    QComboBox,
+    QDialog,
     QInputDialog,
     QHeaderView,
     QMainWindow,
@@ -33,9 +35,9 @@ from PySide6.QtWidgets import (
 from widget import InspectionHistory
 from worker import CameraWorker
 from history_store import save_box
-from profile_store import load_profile, use_profile
-from branding import logo_label
-from recipe_store import load_recipes, save_recipes, validate_recipe
+from profile_store import load_profile, use_profile, delete_color
+from branding import logo_label, style_color_combo
+from recipe_store import load_recipes, save_recipes, validate_recipe, compatible_recipe
 from vision_runtime import VISION_ROOT, configuration_paths, display_colors, inspection_status
 
 from common.settings import Settings
@@ -246,8 +248,10 @@ class HMI(QObject):
         self.registered_colors = tuple(
             Settings.from_dict(json.loads(self.color_path.read_text())).colors
         )
-        self.config = validate_recipe(runtime["expected_recipe"], self.registered_colors)
-        self.recipes = load_recipes(self.recipe_file, self.config, self.registered_colors)
+        self.recipes = load_recipes(
+            self.recipe_file, runtime["expected_recipe"], self.registered_colors
+        )
+        self.config = self.recipes["Station Recipe"].copy()
         self.counts = dict.fromkeys(self.config, 0)
         self.selected_recipe = "Station Recipe"
         self.running = False
@@ -263,7 +267,7 @@ class HMI(QObject):
         self.bind("configure", "saveButton", self.save_config)
         self.bind("recipes", "cancelButton", lambda: self.show("home"))
         self.bind("recipes", "runButton", self.start_run)
-        self.bind("recipes", "createNewButton", lambda: self.show("configure"))
+        self.bind("recipes", "createNewButton", self.new_recipe)
         self.rename_button = QPushButton("Rename", self.pages["recipes"])
         self.rename_button.setObjectName("renameRecipeButton")
         self.rename_button.setGeometry(350, 450, 150, 45)
@@ -363,13 +367,16 @@ class HMI(QObject):
             self.window.show() if self.windowed else self.window.showFullScreen()
 
     def setup_color_controls(self):
-        """Build recipe quantities from the active profile rather than fixed RGB widgets."""
+        """Separate recipe membership from the station's calibrated color registry."""
         panel = self.find("configure", "ConfigurationPanel")
         if panel:
             panel.hide()
-        self.color_table = QTableWidget(0, 2, self.pages["configure"])
-        self.color_table.setGeometry(72, 145, 650, 255)
-        self.color_table.setHorizontalHeaderLabels(["Registered color", "Cans per box"])
+        page = self.pages["configure"]
+        self.color_table = QTableWidget(0, 3, page)
+        self.color_table.setGeometry(40, 145, 720, 255)
+        self.color_table.setHorizontalHeaderLabels(
+            ["Recipe color", "Cans per box", "Recipe action"]
+        )
         self.color_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.color_table.verticalHeader().hide()
         self.color_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -379,36 +386,142 @@ class HMI(QObject):
         )
         self.color_table.show()
         total = self.find("configure", "totalLabel", QLabel)
-        total.setParent(self.pages["configure"])
+        total.setParent(page)
         total.setGeometry(72, 470, 650, 28)
         total.show()
+        self.existing_colors = QComboBox(page)
+        self.existing_colors.setObjectName("existingRecipeColors")
+        self.existing_colors.setGeometry(200, 90, 210, 43)
+        style_color_combo(self.existing_colors)
+        self.existing_colors.activated.connect(self.add_existing_color)
+        self.existing_colors.show()
         self.populate_color_controls()
-        for title, x, callback in (
-            ("Add Color", 72, lambda: self.configure_colors(True)),
-            ("Calibrate Colors", 292, self.configure_colors),
+        for title, name, x, width, callback in (
+            ("Add New Color", "addNewColorButton", 40, 150, lambda: self.configure_colors(True)),
+            ("Calibrate Colors", "calibrateColorsButton", 420, 170, self.configure_colors),
+            ("Delete Color", "deleteColorButton", 600, 160, self.delete_system_color),
         ):
-            button = QPushButton(title, self.pages["configure"])
-            button.setGeometry(x, 90, 205, 43)
-            button.setStyleSheet("background:#526D86;color:white;border-radius:6px;font-size:17px;")
+            button = QPushButton(title, page)
+            button.setObjectName(name)
+            button.setGeometry(x, 90, width, 43)
+            button.setStyleSheet("background:#526D86;color:white;border-radius:6px;font-size:16px;")
             button.clicked.connect(lambda checked=False, action=callback: action())
             button.show()
 
-    def populate_color_controls(self):
-        """Keep one quantity control per registered color, including zero targets."""
+    def new_recipe(self):
+        """Start a fresh recipe without changing saved recipes or color calibration."""
+        self.populate_color_controls({})
+        self.find("configure", "recipeNameInput", QLineEdit).clear()
+        self.show("configure")
+
+    def populate_color_controls(self, values=None):
+        """Render only colors selected for this recipe, including selected zero targets."""
+        if values is None:
+            values = {name: amount for name, amount in self.config.items() if amount > 0}
+        values = {
+            name: value
+            for name, value in values.items()
+            if color_id(name) in self.registered_colors
+        }
         self.quantity_inputs = {}
-        self.color_table.setRowCount(len(self.registered_colors))
-        for row, name in enumerate(self.registered_colors):
-            label = display_name(name)
+        self.color_table.setRowCount(0)
+        self.color_table.setRowCount(len(values))
+        for row, (label, value) in enumerate(values.items()):
             self.color_table.setItem(row, 0, QTableWidgetItem(label))
             amount = QSpinBox()
             amount.setRange(0, 999)
             amount.setStyleSheet(
-                "QSpinBox {font-size:22px;min-height:40px;padding-right:42px;} QSpinBox::up-button,QSpinBox::down-button {width:36px;}"
+                "QSpinBox {background:white;color:#172B42;font-size:22px;min-height:40px;padding-right:42px;} QSpinBox::up-button,QSpinBox::down-button {width:36px;}"
             )
-            amount.setValue(self.config.get(label, 0))
+            amount.setValue(value)
             amount.valueChanged.connect(self.update_total)
             self.color_table.setCellWidget(row, 1, amount)
             self.quantity_inputs[label] = amount
+            remove = QPushButton("Remove")
+            remove.setStyleSheet("background:#526D86;color:white;font-size:16px;min-height:38px;")
+            remove.clicked.connect(lambda checked=False, name=label: self.remove_recipe_color(name))
+            self.color_table.setCellWidget(row, 2, remove)
+        self.existing_colors.clear()
+        self.existing_colors.addItem("Add existing color...", None)
+        for name in self.registered_colors:
+            if display_name(name) not in self.quantity_inputs:
+                self.existing_colors.addItem(display_name(name), name)
+        self.existing_colors.setEnabled(self.existing_colors.count() > 1)
+        self.update_total()
+
+    def add_existing_color(self, index):
+        """Add an already calibrated color to the draft without calibration."""
+        name = self.existing_colors.itemData(index)
+        if name is None:
+            return
+        values = {label: control.value() for label, control in self.quantity_inputs.items()}
+        values[display_name(name)] = 1
+        self.populate_color_controls(values)
+
+    def remove_recipe_color(self, label):
+        """Remove a draft row while retaining the color for detection and other recipes."""
+        values = {
+            name: control.value() for name, control in self.quantity_inputs.items() if name != label
+        }
+        self.populate_color_controls(values)
+
+    def delete_system_color(self):
+        """Ask which unused color to delete from the station, then confirm deletion."""
+        chooser = QInputDialog(self.window)
+        chooser.setWindowTitle("Delete System Color")
+        chooser.setLabelText("Choose the color to delete from the system:")
+        chooser.setComboBoxItems([display_name(name) for name in self.registered_colors])
+        chooser.setComboBoxEditable(False)
+        style_color_combo(chooser.findChild(QComboBox))
+        if chooser.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = color_id(chooser.textValue())
+        used_by = [
+            title for title, recipe in self.recipes.items() if recipe.get(display_name(name), 0) > 0
+        ]
+        if len(self.registered_colors) <= 1 or used_by:
+            message = (
+                "This color is required by saved recipes: " + ", ".join(used_by)
+                if used_by
+                else "Keep at least one registered color."
+            )
+            QMessageBox.warning(self.window, "Color In Use", message)
+            return
+        if (
+            QMessageBox.question(
+                self.window,
+                "Delete System Color",
+                f"Delete {display_name(name)} and its calibration from the system? It will also leave the current draft.\n"
+                "To exclude it only from this recipe, use Remove on its row instead.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        if not self.stop_camera():
+            return
+        values = {
+            label: control.value()
+            for label, control in self.quantity_inputs.items()
+            if color_id(label) != name
+        }
+        try:
+            path = delete_color(self.color_path, self.profile_state, name, self.recipes)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self.window, "Color Not Deleted", str(error))
+            return
+        self.color_path = path
+        self.vision_options["colors"] = path
+        self.registered_colors = tuple(color for color in self.registered_colors if color != name)
+        self.recipes = {
+            title: compatible_recipe(recipe, self.registered_colors)
+            for title, recipe in self.recipes.items()
+        }
+        self.config = self.recipes[self.selected_recipe].copy()
+        self.counts = dict.fromkeys(self.config, 0)
+        self.populate_color_controls(values)
+        self.populate_recipes()
 
     def configure_colors(self, add=False):
         """Run live setup, then retain the verified profile for this and later runs."""
@@ -430,6 +543,7 @@ class HMI(QObject):
             return
         from color_setup import ColorSetupDialog
 
+        draft = {name: control.value() for name, control in self.quantity_inputs.items()}
         dialog = ColorSetupDialog(self, new_color)
         dialog.exec()
         if dialog.saved_profile:
@@ -446,7 +560,9 @@ class HMI(QObject):
                 }
                 self.config = self.recipes[self.selected_recipe].copy()
                 self.counts = dict.fromkeys(self.config, 0)
-                self.populate_color_controls()
+                if new_color:
+                    draft[display_name(new_color)] = 1
+                self.populate_color_controls(draft)
                 self.populate_recipes()
                 self.update_total()
                 QMessageBox.information(
@@ -464,7 +580,12 @@ class HMI(QObject):
 
     def get_config(self):
         """Read quantities for every registered color from the recipe table."""
-        return {name: control.value() for name, control in self.quantity_inputs.items()}
+        return {
+            display_name(name): self.quantity_inputs[display_name(name)].value()
+            if display_name(name) in self.quantity_inputs
+            else 0
+            for name in self.registered_colors
+        }
 
     def update_total(self, *_):
         """Refresh the recipe's total expected can count."""

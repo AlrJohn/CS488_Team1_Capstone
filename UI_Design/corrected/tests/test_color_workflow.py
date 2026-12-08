@@ -67,6 +67,7 @@ def test_recipe_profile_history_migration_and_export(
     hmi = HMI(windowed=True, vision_root=station, data_dir=tmp_path)
     try:
         assert "orange" in hmi.registered_colors
+        hmi.add_existing_color(hmi.existing_colors.findData("orange"))
         assert "Orange" in hmi.quantity_inputs
         hmi.quantity_inputs["Orange"].setValue(3)
         hmi.adjust("orange", -1)
