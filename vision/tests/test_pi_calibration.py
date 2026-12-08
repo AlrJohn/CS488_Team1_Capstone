@@ -39,6 +39,7 @@ class PiCalibrationTests(unittest.TestCase):
         """Check that missing masks count as unknown in fresh verification."""
         session = calibration.CalibrationSession(self.base, self.policy)
         session.phase, session.settings = "verify", Settings.from_dict(self.base)
+        session.fit_report = {session.target: {}}
         session.action("verify", 0.0)
         frame = np.zeros((50, 50, 3), np.uint8)
         for index in range(5):

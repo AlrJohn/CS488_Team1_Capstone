@@ -50,6 +50,51 @@ class ColorCalibrationTests(unittest.TestCase):
             for name, seed in self.seeds.items()
         }
 
+    def test_single_color_session_preserves_other_ranges_and_requires_verification(self):
+        """Calibrate only red, save it, and keep green/blue ranges unchanged."""
+        sys.path.insert(0, str(VISION / "pi"))
+        from yardspi.calibration import CalibrationSession, buttons
+
+        session = CalibrationSession(self.base, self.policy)
+        with self.assertRaises(ValueError):
+            session.action("fit", 0)
+        session.samples["red"] = self.samples["red"]
+        session.seeds["red"] = self.seeds["red"]
+        self.assertTrue(next(b for b in buttons(session) if b["action"] == "fit")["enabled"])
+        session.action("fit", 0)
+        self.assertEqual(set(session.fit_report), {"red"})
+        self.assertFalse(session.can_save())
+        for name in ("green", "blue"):
+            self.assertEqual(session.profile["colors"][name], self.base["colors"][name])
+        session.action("green", 0)
+        with self.assertRaises(ValueError):
+            session.action("verify", 0)
+        session.action("red", 0)
+        session.action("verify", 0)
+        for i in range(self.policy.verification_frames):
+            session.observe(None, object(), "red", i + 1)
+        self.assertTrue(session.can_save())
+        with tempfile.TemporaryDirectory() as folder:
+            path = save_profile(
+                folder,
+                session.profile,
+                session.verification,
+                dict(fit=session.fit_report),
+                calibrated_colors=session.fit_report,
+            )
+            saved = json.loads(path.read_text())
+        self.assertEqual(saved["calibration"]["calibrated_colors"], ["red"])
+        self.assertEqual(set(saved["calibration"]["retained_colors"]), {"green", "blue"})
+        session.action("redo", 10)
+        self.assertFalse(session.can_save())
+
+    def test_partial_fit_rejects_overlap_with_retained_range(self):
+        """A new color cannot overlap a saved color that was not recollected."""
+        samples = {"orange": self.samples["green"]}
+        seeds = {"orange": self.seeds["green"]}
+        with self.assertRaises(ValueError):
+            fit_profile(self.base, samples, seeds, self.policy)
+
     def test_seed_rejects_white_and_pixels_outside_the_can(self):
         """Check that seed rejects white and pixels outside the can."""
         frame = np.full((40, 80, 3), 220, np.uint8)

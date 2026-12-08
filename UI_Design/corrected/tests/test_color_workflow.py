@@ -528,3 +528,31 @@ def test_gui_entry_point_passes_station_options_and_reports_setup_failure(monkey
     monkeypatch.setattr(QMessageBox, "critical", Mock())
     assert gui.main([]) == 1
     assert "Bad station profile" in str(QMessageBox.critical.call_args)
+
+
+def test_recipe_rename_persists_and_rejects_invalid_names(app, station, tmp_path, monkeypatch):
+    """Rename a selected recipe, retain quantities, and handle cancel/disk errors."""
+    hmi = HMI(windowed=True, vision_root=station, data_dir=tmp_path)
+    monkeypatch.setattr(QMessageBox, "warning", Mock())
+    try:
+        hmi.recipes["Original"] = dict(hmi.recipes["Station Recipe"])
+        hmi.selected_recipe = "Original"
+        hmi.populate_recipes()
+        expected = dict(hmi.recipes["Original"])
+        monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: (" Renamed ", True))
+        hmi.rename_button.click()
+        assert hmi.selected_recipe == "Renamed"
+        assert "Original" not in hmi.recipes
+        assert load_recipes(hmi.recipe_file, expected)["Renamed"] == expected
+        for name, accepted in [("", True), ("Station Recipe", True), ("Cancelled", False)]:
+            monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: (name, accepted))
+            hmi.rename_recipe()
+            assert hmi.selected_recipe == "Renamed"
+        monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("Unsaved", True))
+        monkeypatch.setattr("main.save_recipes", Mock(side_effect=OSError("disk full")))
+        hmi.rename_recipe()
+        assert hmi.selected_recipe == "Renamed"
+        assert "Unsaved" not in hmi.recipes
+        assert "disk full" in str(QMessageBox.warning.call_args)
+    finally:
+        hmi.window.close()

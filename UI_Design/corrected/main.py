@@ -264,6 +264,16 @@ class HMI(QObject):
         self.bind("recipes", "cancelButton", lambda: self.show("home"))
         self.bind("recipes", "runButton", self.start_run)
         self.bind("recipes", "createNewButton", lambda: self.show("configure"))
+        self.rename_button = QPushButton("Rename", self.pages["recipes"])
+        self.rename_button.setObjectName("renameRecipeButton")
+        self.rename_button.setGeometry(350, 450, 150, 45)
+        for name, x in (("cancelButton", 30), ("createNewButton", 190), ("runButton", 510)):
+            self.find("recipes", name, QPushButton).setGeometry(x, 450, 150, 45)
+        self.rename_button.setStyleSheet(
+            "QPushButton {background:#526D86;color:white;border-radius:5px;font-size:16px;}"
+            "QPushButton:disabled {background:#30445a;color:#a8b3bd;}"
+        )
+        self.rename_button.clicked.connect(self.rename_recipe)
         self.bind("run", "StopButton", self.stop_run)
         self.bind("run", "PauseButton", self.pause_run)
         self.bind("run", "WrongCanPopupButton", self.wrong_can)
@@ -495,6 +505,34 @@ class HMI(QObject):
             name_field.clear()
         self.show("recipes")
 
+    def rename_recipe(self):
+        """Persist a custom recipe's new name without changing its quantities."""
+        old_name = self.selected_recipe
+        if old_name == "Station Recipe":
+            return
+        name, accepted = QInputDialog.getText(
+            self.window, "Rename Recipe", "Recipe name:", text=old_name
+        )
+        if not accepted:
+            return
+        name = name.strip()
+        if name == old_name:
+            return
+        if not name or name in self.recipes:
+            QMessageBox.warning(
+                self.window, "Invalid Recipe Name", "Enter a nonempty, unique recipe name."
+            )
+            return
+        recipes = {(name if key == old_name else key): value for key, value in self.recipes.items()}
+        try:
+            save_recipes(self.recipe_file, recipes, self.registered_colors)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self.window, "Recipe Not Saved", str(error))
+            return
+        self.recipes = recipes
+        self.selected_recipe = name
+        self.populate_recipes()
+
     def populate_recipes(self):
         """Fill the recipe table while keeping the current selection."""
         if not self.recipe_table:
@@ -524,6 +562,7 @@ class HMI(QObject):
 
     def update_recipe_labels(self):
         """Display the selected recipe name and its per-color quantities."""
+        self.rename_button.setEnabled(self.selected_recipe != "Station Recipe")
         config = self.recipes[self.selected_recipe]
         label = self.find("recipes", "selectedRecipeLabel", QLabel)
         if label:

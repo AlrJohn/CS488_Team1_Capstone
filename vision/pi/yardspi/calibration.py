@@ -52,7 +52,7 @@ class CalibrationSession:
 
         Existing calibrated ranges remain available for comparison. The new name
         becomes usable by inspection only after collection, fitting and fresh
-        verification have passed for every color and a profile is saved.
+        verification have passed for the collected colors and a profile is saved.
         """
         name = color_id(name)
         if self.active or self.phase != "collect":
@@ -66,11 +66,12 @@ class CalibrationSession:
         self.message = "Show one " + name.upper() + " can, then select its colored label."
 
     def can_save(self):
-        """Allow saving only when the fitted profile has passed all colors."""
+        """Allow saving only when every fitted color has passed verification."""
         return (
             self.profile is not None
             and not self.active
-            and set(self.verification) == set(self.colors)
+            and bool(self.fit_report)
+            and set(self.verification) == set(self.fit_report)
             and all(item.summary()["passed"] for item in self.verification.values())
         )
 
@@ -108,16 +109,27 @@ class CalibrationSession:
             self.started, self.last_sample = now, float("-inf")
             self.message = "Collecting: turn the can slowly; show the front and colored sides."
         elif name == "fit":
-            profile, report = fit_profile(self.base, self.samples, self.seeds, self.policy)
+            selected = {
+                name: values
+                for name, values in self.samples.items()
+                if values or name in self.seeds or name not in self.base["colors"]
+            }
+            if not selected:
+                raise ValueError("Collect at least one color before fitting.")
+            profile, report = fit_profile(self.base, selected, self.seeds, self.policy)
             self.profile, self.fit_report = profile, report
             self.settings = Settings.from_dict(profile)
-            self.phase, self.target, self.verification = "verify", self.colors[0], {}
+            self.phase, self.target, self.verification = "verify", next(iter(report)), {}
             self.message = (
                 "Profile fitted. Show " + self.target.upper() + " with NEW movements; press Verify."
             )
         elif name == "verify":
             if self.phase != "verify" or self.settings is None:
-                raise ValueError("Collect every registered color and Fit first.")
+                raise ValueError("Collect at least one color and Fit first.")
+            if self.target not in self.fit_report:
+                raise ValueError(
+                    "This color kept its saved range. Choose a calibrated color to verify."
+                )
             self.verification[self.target] = Verification(self.target, self.policy, self.colors)
             self.active = "verify"
             self.started, self.last_sample = now, float("-inf")
@@ -137,7 +149,7 @@ class CalibrationSession:
         elif name == "save":
             if not self.can_save():
                 raise ValueError(
-                    "Pass fresh verification for every registered color before saving."
+                    "Pass fresh verification for every calibrated color before saving."
                 )
             return "save"
         return None
@@ -171,8 +183,7 @@ class CalibrationSession:
             if len(self.samples[self.target]) >= self.policy.collection_frames:
                 self.active = None
                 self.message = (
-                    self.target.upper()
-                    + " collected. Choose the next color, or Fit when all are ready."
+                    self.target.upper() + " collected. Fit now, or collect another color first."
                 )
         else:
             item = self.verification[self.target]
@@ -206,12 +217,20 @@ def buttons(session):
             "F: Fit",
             idle
             and session.phase == "collect"
+            and any(session.samples.values())
             and all(
                 len(session.samples[name]) >= session.policy.collection_frames
                 for name in session.colors
+                if session.samples[name]
+                or name in session.seeds
+                or name not in session.base["colors"]
             ),
         ),
-        ("verify", "V: Verify", idle and session.phase == "verify"),
+        (
+            "verify",
+            "V: Verify",
+            idle and session.phase == "verify" and session.target in session.fit_report,
+        ),
         ("save", "S: Save & Test", session.can_save()),
         ("redo", "T: Recollect", idle),
         ("quit", "Q: Cancel", True),
@@ -247,7 +266,7 @@ def draw_screen(frame, roi, origin, mask, session, stats):
     hint = (
         "Show one can. Select its color, click a COLORED patch, then Collect. Turn it slowly."
         if session.phase == "collect"
-        else "Use fresh movements for each color. Verify every registered color before Save & Test."
+        else "Use fresh movements for each color. Verify the calibrated colors before Save & Test."
     )
     _text(canvas, hint, 58)
     _text(
@@ -477,6 +496,7 @@ def configure_camera(
                                 source_rotation_180=runtime["rotate_180"],
                                 view=view,
                             ),
+                            calibrated_colors=tuple(session.fit_report),
                         )
                         print("Saved verified color profile: " + str(path.resolve()), flush=True)
                         return path

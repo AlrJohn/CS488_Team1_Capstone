@@ -2,7 +2,7 @@
 
 The worker owns the camera and Hailo session. Setup uses the same masks and HSV
 sampler as production, but never advances the carton ledger. A proposed profile
-becomes active only after every registered color passes a fresh verification.
+becomes active only after every calibrated color passes a fresh verification.
 
 CS488 Capstone, Team 1.
 """
@@ -68,7 +68,7 @@ class CalibrationEngine(VisionEngine):
         """Apply one queued operator action; display validation errors without closing.
 
         Clicks identify the displayed frame and its matching mask. Saving cannot run
-        during collection or before fresh verification passes for every color.
+        during collection or before fresh verification passes for every calibrated color.
         """
         try:
             if time.monotonic() < self._warm_until and not (
@@ -111,6 +111,7 @@ class CalibrationEngine(VisionEngine):
                             source_rotation_180=self.config["rotate_180"],
                             view=self.pipeline.view,
                         ),
+                        calibrated_colors=tuple(self.session.fit_report),
                     )
                 )
         except (ValueError, OSError) as error:
@@ -128,6 +129,7 @@ class CalibrationEngine(VisionEngine):
             active=session.active,
             message=session.message,
             can_save=session.can_save(),
+            calibrated_colors=tuple(session.fit_report),
             saved_profile=self.saved_profile,
             preview_id=self._preview_id,
             delivery_fps=(self._camera_info or {})
@@ -240,7 +242,7 @@ class ColorSetupDialog(QDialog):
         self.registered = False
         layout = QVBoxLayout(self)
         self.note = QLabel(
-            "Opening camera. Show ONE can in the yellow area, then click its colored label."
+            "Opening camera. Show ONE can in the yellow area, then click its colored label. Collect one or more colors, then Fit."
         )
         self.note.setWordWrap(True)
         header = QHBoxLayout()
@@ -346,6 +348,7 @@ class ColorSetupDialog(QDialog):
                     else collecting
                     if action in ("collect", "fit")
                     else not collecting
+                    and metadata.get("target") in metadata.get("calibrated_colors", names)
                     if action == "verify"
                     else True
                 )

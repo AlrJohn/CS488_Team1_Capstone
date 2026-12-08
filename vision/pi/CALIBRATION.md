@@ -23,7 +23,7 @@ The second command requires that folder's runtime, color and view JSON files to 
 2. Show exactly one can inside the yellow area. Other stock can remain outside it. Select **Red**, **Green** or **Blue** with the buttons or keys **1**, **2** and **3**.
 3. Click a visibly colored part of that can. Avoid the white printing, silver rim and hand. A click outside its detected mask or on a neutral/dark patch is rejected. If there is no can mask, reposition the can; color fitting cannot create a missing model detection.
 4. Press **Collect** or **C**. Turn the can slowly to expose different label orientations and colored sides while keeping it visible. The default is 30 accepted, spaced observations, generally taking at least 3.5 seconds. Sparse or unusable color samples are reported; collection times out after 20 seconds rather than waiting indefinitely. Completed samples stay in memory until this setup ends.
-5. Repeat for the other registered colors, then press **Fit** or **F**.
+5. Optionally collect more colors, then press **Fit** or **F**.
 
 Fitting uses the clicked hue to select actual colored pixels within each mask. White printing and unrelated hues are excluded. Each frame contributes a bounded number of pixels so one close view does not dominate. The fitter handles red's hue wrap, finds compact ranges and prevents overlap among the registered colors. A large unexpected hue shift or inseparable samples requires recollection instead of unlimited widening.
 
@@ -31,14 +31,14 @@ The screen shows **Original** and **Proposed** color results for the current can
 
 ## Add a new named color
 
-The touchscreen has **Add Color** and **Calibrate Colors** in its recipe editor. Follow the [color/alarm guide](../docs/pi-color-and-alarm-guide.md). Terminal setup accepts `--calibrate --register-color Yellow`; repeat `--register-color` for additional names. The session collects and freshly verifies every existing and new color before saving. A new name is not active until that save succeeds. The color buttons and number shortcuts follow the active registry; the first nine colors have number shortcuts.
+The touchscreen has **Add Color** and **Calibrate Colors** in its recipe editor. Follow the [color/alarm guide](../docs/pi-color-and-alarm-guide.md). Terminal setup accepts `--calibrate --register-color Yellow`; repeat `--register-color` for additional names. Collect and freshly verify each new color before saving. Existing colors are optional; their saved ranges are retained unless recollected. A new name is not active until that save succeeds. The color buttons and number shortcuts follow the active registry; the first nine colors have number shortcuts.
 
 ## Verify fresh views, then test counting
 
 1. Select a color and show that can again. Use new turns/movements that were not part of collection. Keep the can inside the yellow area for this color check.
 2. Press **Verify** or **V**. The default sequence has 24 spaced observations. Unknown colors and missing/ambiguous can detections are counted as failures, not discarded. By default at least 90% must match the selected color and there must be no wrong known-color observations. With 24 observations, at least 22 must be correct.
-3. Repeat for every registered color. A failed color can be verified again with the same profile. **Recollect** or **T** clears the selected color's samples and invalidates the fitted profile and all verification results. Collect that color again, Fit, then repeat all color verifications. Completed failed verification attempts remain in the saved metrics if a later attempt passes.
-4. After all registered colors pass, press **Save & Test** or **S**. A new profile is saved and the normal counter opens using it, with the camera and model already loaded.
+3. Repeat for each color you collected; unselected colors retain their saved ranges. A failed color can be verified again with the same profile. **Recollect** or **T** clears the selected color's samples and invalidates the fitted profile and all verification results. Collect that color again, Fit, then repeat verification for all collected colors. Completed failed verification attempts remain in the saved metrics if a later attempt passes.
+4. After all collected colors pass, press **Save & Test** or **S**. A new profile is saved and the normal counter opens using it, with the camera and model already loaded.
 5. Clear the count area, begin with an empty carton and press **P**. Perform ordinary singles, pairs and full-pack trials, including white labels facing the camera. Calibration verification checks color continuity while the can is visible; it does not establish fast group counting or production reliability.
 
 **Cancel**, **Q**, Escape or the window close button exits without starting pack counting or writing a new profile. Pack counts are never advanced by calibration samples. The GPIO status remains in setup rather than turning green for a calibration pass.

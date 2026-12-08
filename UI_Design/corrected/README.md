@@ -19,7 +19,7 @@ Close `run.py` and any GPIO test before Production Run. Only one program should 
 
 ## Add or calibrate colors
 
-Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect every color, Fit, verify fresh movements of every color, then Save & Use. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
+Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect one or more colors, Fit, verify fresh movements of the collected colors, then Save & Use. Colors you do not collect retain their saved ranges. New colors must be collected and verified before saving. Select a custom recipe and choose **Rename** to edit its name without changing quantities; the built-in Station Recipe keeps its fixed name. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
 
 ## Run a box
 

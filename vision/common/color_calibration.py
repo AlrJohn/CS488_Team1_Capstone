@@ -184,13 +184,11 @@ def fit_profile(base, samples, seeds, policy):
 
     Samples come only from the collection phase. Verification frames are never
     supplied to this function. Hue centers are circular medians around the seed;
-    percentiles tolerate a small number of noisy pixels. All registered colors are
-    fitted together so widening one range cannot silently overlap another.
+    percentiles tolerate a small number of noisy pixels. Unselected colors retain
+    their saved ranges; fitted ranges cannot overlap those retained ranges.
     """
     settings = Settings.from_dict(base)
     names = color_names(samples)
-    if set(base["colors"]) - set(names):
-        raise ValueError("Collect every existing registered color before fitting.")
     pixels, centers = {}, {}
     for name in names:
         if len(samples.get(name, [])) < policy.collection_frames or name not in seeds:
@@ -224,7 +222,15 @@ def fit_profile(base, samples, seeds, policy):
             (abs(float(hue_delta(center, centers[other]))) for other in names if other != name),
             default=90,
         )
-        cap = min(policy.max_hue_tolerance, math.floor(separation / 2) - 1)
+        retained_cap = min(
+            (
+                math.ceil(abs(float(hue_delta(center, value["hue"]))) - value["tolerance"]) - 1
+                for other, value in base["colors"].items()
+                if other not in names
+            ),
+            default=90,
+        )
+        cap = min(policy.max_hue_tolerance, math.floor(separation / 2) - 1, retained_cap)
         if cap < policy.min_hue_tolerance:
             raise ValueError(
                 "The sampled colors are too similar. Recheck the colored patches and lighting."
@@ -303,17 +309,20 @@ class Verification:
         )
 
 
-def save_profile(folder, profile, verification, report):
-    """Save a new local profile only after all registered colors pass fresh sequences.
+def save_profile(folder, profile, verification, report, *, calibrated_colors=None):
+    """Save a profile after every calibrated color passes a fresh sequence.
 
     An exclusive create prevents overwriting any existing profile. Only compact
     settings/metrics are saved; no camera images or sampled pixel arrays.
     """
-    names = tuple(Settings.from_dict(profile).colors)
+    registered = tuple(Settings.from_dict(profile).colors)
+    names = registered if calibrated_colors is None else color_names(calibrated_colors)
+    if not set(names) <= set(registered):
+        raise ValueError("Verification contains an unregistered color.")
     if set(verification) != set(names) or not all(
         item.summary()["passed"] for item in verification.values()
     ):
-        raise ValueError("Verify every registered color before saving.")
+        raise ValueError("Verify every calibrated color before saving.")
     Settings.from_dict(profile)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -322,6 +331,8 @@ def save_profile(folder, profile, verification, report):
     result["calibration"] = dict(
         report,
         saved_utc=stamp,
+        calibrated_colors=list(names),
+        retained_colors=[name for name in registered if name not in names],
         verification={name: verification[name].summary() for name in names},
         scope="Session color calibration; not a production acceptance test",
     )
