@@ -59,6 +59,12 @@ New checks cover saving one calibrated color while retaining the other ranges, r
 
 Pending station checks: calibrate one color with real cans, confirm retained colors still classify correctly, restart after renaming a custom recipe, and run a known pack. Carton-artwork filtering is deferred and is not part of this release or its acceptance evidence. The December 1 report remains a dated record of the earlier all-color workflow.
 
+## December 8 history controls
+
+After the history fixes, `python -m pytest UI_Design/corrected/tests -q` passed **31 tests**. The added tests click buttons through the scaled graphics view and exercise real Qt message dialogs and a non-native Qt file picker. They check confirmed/cancelled clearing, failed deletion, readable details despite malformed JSON, empty history, cancelled exports, source-file overwrite protection, failed export replacement, CSV extension handling, and preservation of additional columns and Unicode text.
+
+These are offscreen Windows Qt checks. Native Pi file-dialog behavior, touchscreen interaction and writing to the intended USB/report location still need a station check.
+
 ## Controlled camera sequence
 
 1. Check complete label visibility across the intended movement, ROI, defect line and orientation. Start with an empty count area and carton.

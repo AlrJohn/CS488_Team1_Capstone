@@ -42,6 +42,16 @@ The built-in **Station Recipe** cannot be renamed. Past inspection history keeps
 
 The existing assumption still applies: a confirmed can in the counting area is treated as packed. The camera does not verify release inside the carton. Stop/Back to Home closes the hardware; an unsaved box with counts prompts before leaving.
 
+## Inspection history controls
+
+Open **Inspection History** from Home. Select a row and press **View Details** (or double-click the row) to see its recipe, status, and expected/observed quantities. Older RGB records remain readable; damaged color-detail fields are reported without closing the page.
+
+**Export Report** opens a save dialog for a separate CSV. Choose a writable location, such as a mounted USB drive. A missing `.csv` extension is added automatically. The export includes all loaded records and color quantities; the completion message shows the saved path. Cancel leaves files unchanged. Export cannot overwrite the source history file, and a failed write leaves an existing report intact.
+
+**Clear History** asks for confirmation, defaulting to No. Yes deletes the saved inspection history and resets the displayed table and totals. Export first if you need a copy. Recipes, calibration profiles and production-session logs are unaffected. If deletion fails, the records remain visible and an error is shown. **Refresh History** reloads the saved records.
+
+History dialogs open on the main application window so they remain accessible from the scaled touchscreen page. Check these controls on the live Pi display after updating, including export to the intended report destination.
+
 ## Reuse the station settings
 
 There is no second copy of station settings inside the UI:

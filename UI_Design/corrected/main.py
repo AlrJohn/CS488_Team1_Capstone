@@ -228,7 +228,7 @@ class HMI(QObject):
             view = FittedPage(content)
             self.views[key] = view
             self.stack.addWidget(view)
-        self.history = InspectionHistory(history_file=self.history_file)
+        self.history = InspectionHistory(history_file=self.history_file, dialog_parent=self.window)
         self.history.setMinimumSize(0, 0)
         self.history.back_button.clicked.disconnect()
         self.history.back_button.clicked.connect(lambda: self.show("home"))

@@ -6,6 +6,8 @@ CS488 Capstone, Team 1.
 import sys
 import csv
 import json
+import os
+import tempfile
 from history_store import FIELDNAMES
 from branding import logo_label
 from pathlib import Path
@@ -30,7 +32,7 @@ from PySide6.QtCore import Qt
 class InspectionHistory(QWidget):
     """Display saved carton results, summaries, details and CSV export controls."""
 
-    def __init__(self, history_file=None):
+    def __init__(self, history_file=None, dialog_parent=None):
         """Set the history source and build the inspection-history widgets."""
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -44,6 +46,7 @@ class InspectionHistory(QWidget):
             else Path(__file__).resolve().parent / "local/inspection_history.csv"
         )
 
+        self.dialog_parent = dialog_parent if dialog_parent is not None else self
         self.setup_ui()
         self.load_history()
 
@@ -155,6 +158,7 @@ class InspectionHistory(QWidget):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
+        self.table.itemDoubleClicked.connect(lambda item: self.view_details())
         self.table.verticalHeader().setDefaultSectionSize(42)
 
         main.addWidget(self.table)
@@ -251,8 +255,8 @@ class InspectionHistory(QWidget):
                         ]
                     )
 
-        except (OSError, csv.Error) as error:
-            QMessageBox.warning(self, "History Error", str(error))
+        except (OSError, csv.Error, UnicodeError) as error:
+            QMessageBox.warning(self.dialog_parent, "History Error", str(error))
 
         self.update_summary()
 
@@ -296,7 +300,7 @@ class InspectionHistory(QWidget):
 
         if row == -1:
             QMessageBox.information(
-                self, "Inspection Details", "Please select an inspection first."
+                self.dialog_parent, "Inspection Details", "Please select an inspection first."
             )
             return
 
@@ -317,7 +321,17 @@ class InspectionHistory(QWidget):
                     details.append(f"{key}: {record[key]}")
             for kind in ("Expected", "Observed"):
                 if record.get(kind + " JSON"):
-                    values = json.loads(record[kind + " JSON"])
+                    try:
+                        values = json.loads(record[kind + " JSON"])
+                        if not isinstance(values, dict):
+                            raise ValueError("Expected a quantity mapping")
+                    except (ValueError, TypeError):
+                        details.append(f"{kind}: saved color details are unreadable.")
+                        for color in ("Red", "Green", "Blue"):
+                            key = kind + " " + color
+                            if record.get(key, "") != "":
+                                details.append(f"{key}: {record[key]}")
+                        continue
                     details.append(
                         kind
                         + ": "
@@ -328,38 +342,76 @@ class InspectionHistory(QWidget):
                         key = kind + " " + color
                         if record.get(key, "") != "":
                             details.append(f"{key}: {record[key]}")
-        QMessageBox.information(self, "Inspection Details", "\n".join(details))
+        QMessageBox.information(self.dialog_parent, "Inspection Details", "\n".join(details))
 
     def export_history(self):
-        """Export loaded history to the CSV path selected in the save dialog."""
+        """Export a separate CSV atomically, keeping the source history intact."""
+        if not self._records:
+            QMessageBox.information(
+                self.dialog_parent, "Export Report", "There are no inspection records to export."
+            )
+            return
         filename, _ = QFileDialog.getSaveFileName(
-            self, "Export Inspection History", "inspection_history_export.csv", "CSV Files (*.csv)"
+            self.dialog_parent,
+            "Export Inspection History",
+            "inspection_history_export.csv",
+            "CSV Files (*.csv)",
         )
-
         if not filename:
             return
-
+        destination = Path(filename)
+        if not destination.suffix:
+            destination = destination.with_suffix(".csv")
+        temporary = None
         try:
-            with open(filename, "w", newline="", encoding="utf-8") as file:
-                writer = csv.DictWriter(file, fieldnames=FIELDNAMES)
+            if destination.resolve() == self.history_file.resolve() or (
+                destination.exists()
+                and self.history_file.exists()
+                and os.path.samefile(destination, self.history_file)
+            ):
+                raise ValueError("Choose a different filename from the saved inspection history.")
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                newline="",
+                encoding="utf-8-sig",
+                dir=destination.parent,
+                prefix=".inspection-export-",
+                suffix=".tmp",
+                delete=False,
+            ) as file:
+                temporary = Path(file.name)
+                fields = list(
+                    dict.fromkeys(
+                        [
+                            *FIELDNAMES,
+                            *(key for record in self._records for key in record if key is not None),
+                        ]
+                    )
+                )
+                writer = csv.DictWriter(file, fieldnames=fields)
                 writer.writeheader()
                 for record in self._records:
-                    writer.writerow({key: record.get(key, "") for key in FIELDNAMES})
-
+                    writer.writerow({key: record.get(key, "") for key in fields})
+            temporary.replace(destination)
             QMessageBox.information(
-                self, "Export Complete", "Inspection history exported successfully."
+                self.dialog_parent,
+                "Export Complete",
+                f"Inspection history exported to:\n{destination.resolve()}",
             )
-
-        except OSError as error:
-            QMessageBox.warning(self, "Export Error", str(error))
+        except (OSError, ValueError, csv.Error) as error:
+            QMessageBox.warning(self.dialog_parent, "Export Error", str(error))
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def clear_history(self):
         """Clear saved history only after confirmation from the operator."""
         answer = QMessageBox.question(
-            self,
+            self.dialog_parent,
             "Clear History",
             "Are you sure you want to delete all inspection records?",
             QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
         )
 
         if answer != QMessageBox.Yes:
@@ -373,7 +425,7 @@ class InspectionHistory(QWidget):
             self.update_summary()
 
         except OSError as error:
-            QMessageBox.warning(self, "Clear Error", str(error))
+            QMessageBox.warning(self.dialog_parent, "Clear Error", str(error))
 
 
 if __name__ == "__main__":
