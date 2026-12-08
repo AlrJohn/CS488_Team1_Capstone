@@ -47,6 +47,18 @@ Full function coverage remains open. Priorities include the workstation runner/m
 
 The [December 1 report](release-tests-2026-12-01.md) records the current suite, broad-scope coverage and requirement mapping. The November 13 results above remain the historical baseline. New cases cover registered colors, fresh verification, profile reuse, unexpected colors, defect/Undo, complete history/export, failed-box alarms and output cleanup. Deterministic worker-loop checks now trace the command paths alongside the existing native QThread test.
 
+## December 8 calibration and recipe checks
+
+The focused suite passed **53 tests and 9 subtests** on Windows. Lint checks passed for the changed Python files:
+
+```bash
+python -m pytest vision/tests/test_color_calibration.py vision/tests/test_pi_calibration.py vision/tests/test_registered_colors.py UI_Design/corrected/tests -q
+```
+
+New checks cover saving one calibrated color while retaining the other ranges, requiring fresh verification, rejecting overlap with a retained range, and invalidating verification after Recollect. Recipe checks cover preserved quantities, rename persistence, invalid/duplicate names, cancellation and save failures. These results do not establish camera accuracy, Hailo throughput or physical relay behavior.
+
+Pending station checks: calibrate one color with real cans, confirm retained colors still classify correctly, restart after renaming a custom recipe, and run a known pack. Carton-artwork filtering is deferred and is not part of this release or its acceptance evidence. The December 1 report remains a dated record of the earlier all-color workflow.
+
 ## Controlled camera sequence
 
 1. Check complete label visibility across the intended movement, ROI, defect line and orientation. Start with an empty count area and carton.

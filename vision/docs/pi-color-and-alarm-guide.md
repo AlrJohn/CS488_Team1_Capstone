@@ -1,8 +1,10 @@
 # Pi color setup and failed-box alarm
 
-CS488 · Team 1 · December 1, 2026
+CS488 · Team 1 · Updated December 8, 2026
 
 We added named colors so the station can work with labels beyond red, green and blue. Yellow is the next color we will test. The model still finds each can, and OpenCV checks the pixels inside its mask. Adding a color changes the saved color profile and recipes; it does not change the trained model or require a new HEF.
+
+The December 8 update allows calibration of one color while retaining the others, and adds **Rename** for custom recipes on the recipe-selection page. Station Recipe keeps its fixed name. Box-artwork filtering remains on hold and is not included in the shared application.
 
 ## Update and start the Pi
 

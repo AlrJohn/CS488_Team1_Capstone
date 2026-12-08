@@ -15,6 +15,8 @@ Run this from the Pi desktop. Close the terminal counter and light-test program 
 | --- | --- |
 | `corrected/` | Editable, integrated application. Start here when changing the running UI. |
 
-The earlier top-level prototype, autosave and ZIP handoff have been removed from the working tree. Their source remains in Git history. `corrected/` is the only maintained UI implementation; we retain that path so the current Pi launch command keeps working. Designer widget names and resource filenames also stay stable.
+The earlier top-level prototype and autosave remain in Git history. Any ZIP snapshot is a historical handoff; use the current source instead. `corrected/` is the only maintained UI implementation; we retain that path so the current Pi launch command keeps working. Designer widget names and resource filenames also stay stable.
+
+The current UI supports single-color calibration (other saved ranges are retained) and a **Rename** button for saved custom recipes. The built-in Station Recipe keeps its fixed name. The experimental carton-artwork filter is on hold and is not included in the shared app.
 
 The [integration instructions](corrected/README.md) explain the controls, settings, file responsibilities and Pi checks.

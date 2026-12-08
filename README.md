@@ -18,7 +18,7 @@ We use a trained can-instance segmentation model, OpenCV color analysis and a cu
 
 Our camera prototype runs on a Windows laptop and on a Raspberry Pi 5 with a Hailo-8 AI HAT+ 26 TOPS. We use a global-shutter USB camera and a controlled pickup view. The Windows program runs the model through PyTorch; the Pi runs a compiled Hailo model and performs the remaining image analysis in Python/OpenCV.
 
-The Pi application connects the inspection to our touchscreen and red, yellow and green stack light. Green follows the complete recipe and ready decision, yellow means setup or counting, and red calls for a count check. The buzzer stays disconnected. Our current prototype is assembled and ready for the next testing phase.
+The Pi application connects the inspection to our touchscreen and red, yellow and green stack light. Green follows the complete recipe and ready decision, yellow means setup or counting, and red calls for a count check. The software also supports a timed failed-box buzzer on BCM4 when connected; physical output still needs to be checked on the station. Our current prototype is assembled and ready for the next testing phase.
 
 ```mermaid
 flowchart TD
@@ -36,6 +36,18 @@ Our [technical and functional requirements](docs/requirements/New%20Technical%20
 The [software overview](vision/README.md) separates the [Windows counter](vision/windows/README.md), [Raspberry Pi terminal counter](vision/pi/README.md) and [integrated touchscreen application](UI_Design/corrected/README.md). A fresh checkout includes the two selected model files, example configuration and setup instructions. Our private recordings and experiment folders stay local.
 
 The [development history](vision/docs/development-history.md) records the progression from HSV regions to can masks, fine-tuning, temporal counting and Hailo deployment. The [architecture guide](vision/docs/architecture.md) identifies the code for each stage. Our [test plan](vision/docs/testing.md) and [validation notes](vision/docs/validation.md) distinguish controlled results from the production checks still needed.
+
+## Team update - December 8, 2026
+
+The latest touchscreen changes are on `main`:
+
+- **Calibrate just one color:** open **Configure Batch > Create New > Calibrate Colors**, choose a color, click its colored label, and press **Collect**. Then **Fit > Verify > Save & Use** without collecting the other colors. Collect more colors before Fit if needed. Uncollected colors keep their saved ranges; every collected color must pass fresh verification. Newly added colors also require collection and verification.
+- **Rename a custom recipe:** open **Configure Batch**, select the saved recipe, and press **Rename**. Enter a nonempty, unique name. Quantities stay the same and the name persists across restarts. The built-in **Station Recipe** keeps its fixed name and uses the station configuration.
+- **Box-artwork filtering is on hold:** the experimental filter for printed cans on a carton is not included in the shared application. Do not assume printed cans will be excluded from counts. Live accuracy, false rejections of real cans, and Pi performance have not been established.
+
+To update the station, close the running application and check `git status --short` first. Preserve local edits using the [Pi update guide](vision/pi/UPDATING.md), then run `git pull --ff-only` from the repository root. Start `UI_Design/corrected/main.py` using the station's existing environment and launch arguments. Keep local calibration; do not replace it with repository defaults. These two changes require no new model or dependencies in an already working touchscreen installation.
+
+The calibration and recipe changes passed **53 automated tests plus 9 subtests**, and lint checks passed. These were software checks using simulated inputs; a live Pi/camera check is still needed. Before the next demonstration, calibrate one color and confirm the others are retained, rename a custom recipe and reopen the app, then run a known pack and compare the counts with actual cans. See the [touchscreen instructions](UI_Design/corrected/README.md) and [color setup guide](vision/docs/pi-color-and-alarm-guide.md).
 
 ## Where we are now
 

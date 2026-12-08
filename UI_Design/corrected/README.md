@@ -19,7 +19,15 @@ Close `run.py` and any GPIO test before Production Run. Only one program should 
 
 ## Add or calibrate colors
 
-Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect one or more colors, Fit, verify fresh movements of the collected colors, then Save & Use. Colors you do not collect retain their saved ranges. New colors must be collected and verified before saving. Select a custom recipe and choose **Rename** to edit its name without changing quantities; the built-in Station Recipe keeps its fixed name. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
+Open Configure Batch, then Create New. **Add Color** registers a new name such as Yellow and opens live setup. **Calibrate Colors** adjusts the current set. Collect one or more colors, Fit, verify fresh movements of the collected colors, then Save & Use. Colors you do not collect retain their saved ranges. New colors must be collected and verified before saving. Profiles and recipes remain local; quantities of zero exclude a color while keeping it detectable. See the [complete color/alarm guide](../../vision/docs/pi-color-and-alarm-guide.md) for the procedure, saved-profile precedence and test sequence.
+
+## Rename a custom recipe
+
+1. Open **Configure Batch** and select a saved custom recipe.
+2. Press **Rename**, edit the prefilled name, and confirm. Names must be nonempty and unique; Cancel leaves the recipe unchanged.
+3. The table selects the renamed recipe. Quantities stay unchanged, and the new name is saved in `local/recipes.json` for the next launch.
+
+The built-in **Station Recipe** cannot be renamed. Past inspection history keeps the recipe name recorded when each box was finished.
 
 ## Run a box
 
@@ -54,7 +62,7 @@ python UI_Design/corrected/main.py --backend hailo --source 0 --gpio --gpio-acti
 
 Replace the example paths with existing files. Individual `--runtime-config`, `--color-config` and `--view-config` options override `--config-dir`. A calibration profile can contain extra calibration information; the pipeline reads its color settings as it does in `run.py`.
 
-**Configure Batch** changes recipe quantities. Color calibration remains in the existing `run.py --calibrate` screen. Complete it there, close that counter, then start the UI with `--color-config` pointing to the saved profile.
+**Configure Batch** provides recipe selection and the editor. Use **Calibrate Colors** in the editor for touchscreen setup; **Save & Use** remembers the profile for later launches. Terminal setup with `run.py --calibrate` remains available as an alternative. To use a terminal-generated profile, close that counter and launch the UI with `--color-config` pointing to the saved file. See the [profile precedence rules](../../vision/docs/pi-color-and-alarm-guide.md).
 
 Camera defaults are 1280×720, MJPG, requested 30 FPS, preview 10 FPS, as in the terminal runner. To repeat a working 60 FPS request, add `--camera-fps 60`. Other overrides are `--camera-width`, `--camera-height`, `--camera-format` and `--preview-fps`. Requests do not guarantee delivery or model throughput. On-screen **analyzed FPS** measures the processing loop separately from the requested camera rate.
 
@@ -114,5 +122,7 @@ With Qt, OpenCV, NumPy, lap and pytest in a test environment:
 ```bash
 python -m pytest UI_Design/corrected/tests vision/tests/test_pi_pipeline.py vision/tests/test_pi_runner.py vision/tests/test_stack_lights.py -q
 ```
+
+For the December 8 changes, also calibrate one color, confirm the other saved ranges are retained, and rename a custom recipe before restarting the app to confirm persistence. The experimental carton-artwork filter is on hold and is not part of this application.
 
 On the Pi, confirm preview orientation/ROI, then run a known 12-pack and one defect removal. Compare displayed counts, history and actual light states. Test Pause/Resume and Start Next Box with the area clear. Keep the session folder if behavior differs from the terminal program.
