@@ -268,7 +268,8 @@ class HMI(QObject):
         self.rename_button.setObjectName("renameRecipeButton")
         self.rename_button.setGeometry(350, 450, 150, 45)
         for name, x in (("cancelButton", 30), ("createNewButton", 190), ("runButton", 510)):
-            self.find("recipes", name, QPushButton).setGeometry(x, 450, 150, 45)
+            width = 230 if name == "runButton" else 150
+            self.find("recipes", name, QPushButton).setGeometry(x, 450, width, 45)
         self.rename_button.setStyleSheet(
             "QPushButton {background:#526D86;color:white;border-radius:5px;font-size:16px;}"
             "QPushButton:disabled {background:#30445a;color:#a8b3bd;}"
