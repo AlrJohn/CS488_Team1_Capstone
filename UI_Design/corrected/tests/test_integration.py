@@ -273,15 +273,15 @@ def test_saved_box_uses_counter_ready_not_just_totals(tmp_path, override, expect
     assert inspection_status(recipe, dict(Red=5, Green=4, Blue=3), metadata) == "FAIL"
 
 
-def test_custom_recipe_persistence_keeps_current_station_default(tmp_path):
-    """Check that custom recipe persistence keeps current station default."""
+def test_custom_recipe_persistence_keeps_saved_station_recipe(tmp_path):
+    """Saved catalogs preserve edits to Station Recipe independently of runtime defaults."""
     path = tmp_path / "recipes.json"
     save_recipes(
         path,
         {"Station Recipe": dict(Red=4, Green=4, Blue=4), "Two Each": dict(Red=2, Green=2, Blue=2)},
     )
     recipes = load_recipes(path, dict(Red=1, Green=1, Blue=1))
-    assert recipes["Station Recipe"]["Red"] == 1
+    assert recipes["Station Recipe"]["Red"] == 4
     assert recipes["Two Each"]["Blue"] == 2
 
 

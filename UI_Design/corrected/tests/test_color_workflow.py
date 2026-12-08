@@ -466,7 +466,7 @@ def test_hmi_add_color_cancel_reject_and_verified_profile_reload(
         assert "Orange" in hmi.config and hmi.config["Orange"] == 0
         assert hmi.vision_options["colors"] == orange_profile
         assert load_profile(hmi.profile_state) == orange_profile
-        assert hmi.recipe_table.columnCount() == 5
+        assert hmi.recipe_table.columnCount() == 1
         hmi.config["Orange"] = 3
         hmi.refresh_counts()
         assert hmi.count_table.item(3, 2).text() == "3"

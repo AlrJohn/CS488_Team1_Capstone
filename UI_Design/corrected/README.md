@@ -27,19 +27,21 @@ Open Configure Batch, then Create New. **Add New Color** registers a new name su
 
 Each row's **Remove** button removes that color only from the current recipe. Its calibration stays registered, it can be added again, and other saved recipes are unchanged. Removed colors have a zero target when the recipe is saved, so detecting one during that recipe still counts as an unexpected color. Save Configuration requires at least one positive quantity. Adding or recalibrating a color preserves the other unsaved draft quantities.
 
-**Delete Color**, to the right of **Calibrate Colors**, opens a selector for system colors and asks for confirmation. This removes the selected unused color from the active station profile and from the current draft. Colors required by a saved recipe (including Station Recipe) cannot be deleted; the dialog lists those recipes. At least one system color must remain. The original profile is retained as a backup, and history is unchanged. The selected replacement profile is remembered across launches; an explicit `--color-config` launch option still overrides that remembered selection.
+**Delete Color**, to the right of **Calibrate Colors**, opens a selector and confirmation. The confirmation lists every recipe using the chosen color. Confirming removes its calibration and its quantities from those recipes and the current draft. Recipes left with no cans remain available to edit, but cannot start production until quantities are added. At least one system color must remain. Previous profile/recipe files are retained, and past inspection history is unchanged. The replacement profile and matching recipe catalog are selected together, so a failed save does not activate a partial update.
 
-## Rename a custom recipe
+## Select, edit, rename or delete recipes
 
-1. Open **Configure Batch** and select a saved custom recipe.
-2. Press **Rename**, edit the prefilled name, and confirm. Names must be nonempty and unique; Cancel leaves the recipe unchanged.
-3. The table selects the renamed recipe. Quantities stay unchanged, and the new name is saved in `local/recipes.json` for the next launch.
+The recipe list shows **names only**. Selecting a name displays that recipe's nonzero color quantities below the list, wrapping across lines for larger recipes.
 
-The built-in **Station Recipe** cannot be renamed. Past inspection history keeps the recipe name recorded when each box was finished.
+- **Edit Recipe** opens its saved name, colors and quantities in the editor. Add/remove rows, change quantities or edit the name, then select **Save Configuration** to replace it. Cancel leaves the saved recipe unchanged. A saved recipe needs at least one positive quantity and a unique name.
+- **Rename** changes only the selected recipe's name.
+- **Delete Recipe** asks for confirmation before removing it. You can delete the last recipe; create a new one before starting production.
+
+These controls also work for **Station Recipe**. On first use, its quantities come from `runtime.json`. Once saved as an editable catalog, changes and deletions persist instead of being replaced by runtime defaults on startup. Existing older recipe files migrate on save. Past inspection history retains the recipe name and quantities recorded when each box was finished.
 
 ## Run a box
 
-1. Choose **Configure Batch** to select or create a recipe. The initial **Station Recipe** comes from the active `runtime.json`; its normal target is four of each color.
+1. Choose **Configure Batch** to select or create a recipe. On first use, **Station Recipe** comes from the active `runtime.json`; its normal target is four of each color. Saved edits override this initial value.
 2. Open **Production Run** and wait for the model/camera to load. The preview shows the yellow counting area and pink left defect line. Counting has not started.
 3. Clear the counting area and press **Start Box**. Confirmed cans count once; the existing left-side defect rule subtracts removed cans.
 4. Yellow means setup, incomplete counts or waiting for confirmation. Green follows the shared counter's ready decision. Red means over target or review. A matching total alone is not enough for green.
@@ -84,7 +86,7 @@ Replace the example paths with existing files. Individual `--runtime-config`, `-
 
 Camera defaults are 1280×720, MJPG, requested 30 FPS, preview 10 FPS, as in the terminal runner. To repeat a working 60 FPS request, add `--camera-fps 60`. Other overrides are `--camera-width`, `--camera-height`, `--camera-format` and `--preview-fps`. Requests do not guarantee delivery or model throughput. On-screen **analyzed FPS** measures the processing loop separately from the requested camera rate.
 
-`station_settings.json` stores camera/preview defaults. Selecting a UI recipe overrides the session's target without rewriting `runtime.json`. Custom recipes stay in ignored `local/recipes.json`.
+`station_settings.json` stores camera/preview defaults. Selecting a UI recipe overrides the session's target without rewriting `runtime.json`. Recipes initially use ignored `local/recipes.json`. After system-color deletion, `local/station_state.json` points to the matching recipe snapshot under `local/color-profiles/`; subsequent edits use that selected catalog. Keep the entire local folder when backing up station settings.
 
 ## How the files connect
 

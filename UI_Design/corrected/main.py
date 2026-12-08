@@ -35,9 +35,9 @@ from PySide6.QtWidgets import (
 from widget import InspectionHistory
 from worker import CameraWorker
 from history_store import save_box
-from profile_store import load_profile, use_profile, delete_color
+from profile_store import load_profile, use_profile, delete_color, recipe_path
 from branding import logo_label, style_color_combo
-from recipe_store import load_recipes, save_recipes, validate_recipe, compatible_recipe
+from recipe_store import load_recipes, save_recipes, validate_recipe
 from vision_runtime import VISION_ROOT, configuration_paths, display_colors, inspection_status
 
 from common.settings import Settings
@@ -171,7 +171,8 @@ class HMI(QObject):
             if saved_profile:
                 self.vision_options["colors"] = saved_profile
         self.history_file = self.local_dir / "inspection_history.csv"
-        self.recipe_file = self.local_dir / "recipes.json"
+        self.recipe_file = recipe_path(self.profile_state, self.local_dir / "recipes.json")
+        self.editing_recipe = None
         self.windowed = windowed
         self.box_started = False
         self._finishing = False
@@ -251,9 +252,9 @@ class HMI(QObject):
         self.recipes = load_recipes(
             self.recipe_file, runtime["expected_recipe"], self.registered_colors
         )
-        self.config = self.recipes["Station Recipe"].copy()
+        self.selected_recipe = next(iter(self.recipes), None)
+        self.config = self.recipes.get(self.selected_recipe, {}).copy()
         self.counts = dict.fromkeys(self.config, 0)
-        self.selected_recipe = "Station Recipe"
         self.running = False
         self.elapsed = 0
         self.timer = QTimer()
@@ -270,15 +271,26 @@ class HMI(QObject):
         self.bind("recipes", "createNewButton", self.new_recipe)
         self.rename_button = QPushButton("Rename", self.pages["recipes"])
         self.rename_button.setObjectName("renameRecipeButton")
-        self.rename_button.setGeometry(350, 450, 150, 45)
-        for name, x in (("cancelButton", 30), ("createNewButton", 190), ("runButton", 510)):
-            width = 230 if name == "runButton" else 150
+        self.rename_button.setGeometry(330, 450, 110, 45)
+        for name, x in (("cancelButton", 30), ("createNewButton", 150), ("runButton", 530)):
+            width = 230 if name == "runButton" else 170 if name == "createNewButton" else 110
             self.find("recipes", name, QPushButton).setGeometry(x, 450, width, 45)
         self.rename_button.setStyleSheet(
             "QPushButton {background:#526D86;color:white;border-radius:5px;font-size:16px;}"
             "QPushButton:disabled {background:#30445a;color:#a8b3bd;}"
         )
         self.rename_button.clicked.connect(self.rename_recipe)
+        self.rename_button.show()
+        self.edit_recipe_button = QPushButton("Edit Recipe", self.pages["recipes"])
+        self.delete_recipe_button = QPushButton("Delete Recipe", self.pages["recipes"])
+        for button, x, callback in (
+            (self.edit_recipe_button, 30, self.edit_recipe),
+            (self.delete_recipe_button, 220, self.delete_recipe),
+        ):
+            button.setGeometry(x, 505, 180, 43)
+            button.setStyleSheet(self.rename_button.styleSheet())
+            button.clicked.connect(callback)
+            button.show()
         self.bind("run", "StopButton", self.stop_run)
         self.bind("run", "PauseButton", self.pause_run)
         self.bind("run", "WrongCanPopupButton", self.wrong_can)
@@ -410,6 +422,7 @@ class HMI(QObject):
 
     def new_recipe(self):
         """Start a fresh recipe without changing saved recipes or color calibration."""
+        self.editing_recipe = None
         self.populate_color_controls({})
         self.find("configure", "recipeNameInput", QLineEdit).clear()
         self.show("configure")
@@ -466,7 +479,7 @@ class HMI(QObject):
         self.populate_color_controls(values)
 
     def delete_system_color(self):
-        """Ask which unused color to delete from the station, then confirm deletion."""
+        """Confirm deleting a system color and removing it from the named recipes."""
         chooser = QInputDialog(self.window)
         chooser.setWindowTitle("Delete System Color")
         chooser.setLabelText("Choose the color to delete from the system:")
@@ -479,20 +492,24 @@ class HMI(QObject):
         used_by = [
             title for title, recipe in self.recipes.items() if recipe.get(display_name(name), 0) > 0
         ]
-        if len(self.registered_colors) <= 1 or used_by:
-            message = (
-                "This color is required by saved recipes: " + ", ".join(used_by)
-                if used_by
-                else "Keep at least one registered color."
+        if len(self.registered_colors) <= 1:
+            QMessageBox.warning(
+                self.window, "Color Not Deleted", "Keep at least one registered color."
             )
-            QMessageBox.warning(self.window, "Color In Use", message)
             return
+        affected = (
+            "\nThis color is used in these recipes:\n"
+            + "\n".join(used_by)
+            + "\nIt will be removed from each. Empty recipes must be edited before running."
+            if used_by
+            else ""
+        )
         if (
             QMessageBox.question(
                 self.window,
                 "Delete System Color",
                 f"Delete {display_name(name)} and its calibration from the system? It will also leave the current draft.\n"
-                "To exclude it only from this recipe, use Remove on its row instead.",
+                "To exclude it only from this recipe, use Remove on its row instead." + affected,
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
@@ -514,11 +531,9 @@ class HMI(QObject):
         self.color_path = path
         self.vision_options["colors"] = path
         self.registered_colors = tuple(color for color in self.registered_colors if color != name)
-        self.recipes = {
-            title: compatible_recipe(recipe, self.registered_colors)
-            for title, recipe in self.recipes.items()
-        }
-        self.config = self.recipes[self.selected_recipe].copy()
+        self.recipe_file = recipe_path(self.profile_state, self.recipe_file)
+        self.recipes = load_recipes(self.recipe_file, {}, self.registered_colors)
+        self.config = self.recipes.get(self.selected_recipe, {}).copy()
         self.counts = dict.fromkeys(self.config, 0)
         self.populate_color_controls(values)
         self.populate_recipes()
@@ -555,10 +570,10 @@ class HMI(QObject):
                     Settings.from_dict(json.loads(self.color_path.read_text())).colors
                 )
                 self.recipes = {
-                    name: validate_recipe(recipe, self.registered_colors)
+                    name: validate_recipe(recipe, self.registered_colors, allow_empty=True)
                     for name, recipe in self.recipes.items()
                 }
-                self.config = self.recipes[self.selected_recipe].copy()
+                self.config = self.recipes.get(self.selected_recipe, {}).copy()
                 self.counts = dict.fromkeys(self.config, 0)
                 if new_color:
                     draft[display_name(new_color)] = 1
@@ -595,7 +610,7 @@ class HMI(QObject):
             label.setText(f"Total Expected Cans: {total}")
 
     def save_config(self):
-        """Validate and save a uniquely named custom recipe, then open recipe selection."""
+        """Validate the draft and persist a new recipe or replace the one being edited."""
         config = self.get_config()
         if sum(config.values()) == 0:
             QMessageBox.warning(
@@ -607,20 +622,28 @@ class HMI(QObject):
         name_field = self.find("configure", "recipeNameInput", QLineEdit)
         name = name_field.text().strip() if name_field else ""
         if not name:
-            name = f"Custom Recipe {len(self.recipes)}"
-        if name in self.recipes:
+            name = self.editing_recipe
+            index = 1
+            while not name or name in self.recipes and name != self.editing_recipe:
+                name = f"Custom Recipe {index}"
+                index += 1
+        if name in self.recipes and name != self.editing_recipe:
             QMessageBox.warning(
                 self.pages["configure"], "Duplicate Recipe", "Please choose a unique recipe name."
             )
             return
         try:
             validate_recipe(config, self.registered_colors)
-            recipes = dict(self.recipes, **{name: config.copy()})
+            recipes = dict(self.recipes)
+            if self.editing_recipe is not None:
+                recipes.pop(self.editing_recipe, None)
+            recipes[name] = config.copy()
             save_recipes(self.recipe_file, recipes, self.registered_colors)
         except (OSError, ValueError) as error:
             QMessageBox.warning(self.window, "Recipe Not Saved", str(error))
             return
         self.recipes = recipes
+        self.editing_recipe = None
         self.config = config.copy()
         self.selected_recipe = name
         if name_field:
@@ -630,7 +653,7 @@ class HMI(QObject):
     def rename_recipe(self):
         """Persist a custom recipe's new name without changing its quantities."""
         old_name = self.selected_recipe
-        if old_name == "Station Recipe":
+        if old_name not in self.recipes:
             return
         name, accepted = QInputDialog.getText(
             self.window, "Rename Recipe", "Recipe name:", text=old_name
@@ -655,23 +678,60 @@ class HMI(QObject):
         self.selected_recipe = name
         self.populate_recipes()
 
+    def edit_recipe(self):
+        """Load a selected saved recipe into a draft without changing it until Save."""
+        if self.selected_recipe not in self.recipes:
+            return
+        self.editing_recipe = self.selected_recipe
+        self.populate_color_controls(
+            {name: value for name, value in self.recipes[self.selected_recipe].items() if value > 0}
+        )
+        self.find("configure", "recipeNameInput", QLineEdit).setText(self.selected_recipe)
+        self.show("configure")
+
+    def delete_recipe(self):
+        """Delete the selected saved recipe after confirmation, preserving history."""
+        name = self.selected_recipe
+        if name not in self.recipes:
+            return
+        if (
+            QMessageBox.question(
+                self.window,
+                "Delete Recipe",
+                f'Delete recipe "{name}"? Past inspection history will remain.',
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        recipes = {key: value for key, value in self.recipes.items() if key != name}
+        try:
+            save_recipes(self.recipe_file, recipes, self.registered_colors)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self.window, "Recipe Not Deleted", str(error))
+            return
+        self.recipes = recipes
+        self.selected_recipe = next(iter(recipes), None)
+        self.editing_recipe = None
+        self.config = recipes.get(self.selected_recipe, {}).copy()
+        self.populate_recipes()
+
     def populate_recipes(self):
-        """Fill the recipe table while keeping the current selection."""
+        """Show recipe names only; details follow the current selection."""
         if not self.recipe_table:
             return
+        if self.selected_recipe not in self.recipes:
+            self.selected_recipe = next(iter(self.recipes), None)
         table = self.recipe_table
         table.blockSignals(True)
-        names = [display_name(name) for name in self.registered_colors]
-        table.setColumnCount(1 + len(names))
-        table.setHorizontalHeaderLabels(["Recipe", *names])
+        table.setColumnCount(1)
+        table.setHorizontalHeaderLabels(["Recipe"])
         table.setRowCount(len(self.recipes))
-        selected_row = 0
-        for row, (name, config) in enumerate(self.recipes.items()):
-            for col, value in enumerate([name, *(config.get(label, 0) for label in names)]):
-                table.setItem(row, col, QTableWidgetItem(str(value)))
+        for row, name in enumerate(self.recipes):
+            table.setItem(row, 0, QTableWidgetItem(name))
             if name == self.selected_recipe:
-                selected_row = row
-        table.selectRow(selected_row)
+                table.selectRow(row)
         table.blockSignals(False)
         self.update_recipe_labels()
 
@@ -684,14 +744,30 @@ class HMI(QObject):
 
     def update_recipe_labels(self):
         """Display the selected recipe name and its per-color quantities."""
-        self.rename_button.setEnabled(self.selected_recipe != "Station Recipe")
-        config = self.recipes[self.selected_recipe]
+        selected = self.selected_recipe in self.recipes
+        self.rename_button.setEnabled(selected)
+        self.edit_recipe_button.setEnabled(selected)
+        self.delete_recipe_button.setEnabled(selected)
+        config = self.recipes.get(self.selected_recipe, {})
+        self.find("recipes", "runButton", QPushButton).setEnabled(
+            selected and sum(config.values()) > 0
+        )
         label = self.find("recipes", "selectedRecipeLabel", QLabel)
         if label:
-            label.setText(f"Selected Recipe: {self.selected_recipe}")
+            label.setText(f"Selected Recipe: {self.selected_recipe or 'None'}")
+            label.setGeometry(20, 220, 610, 35)
         breakdown = self.find("recipes", "recipeBreakdownLabel", QLabel)
         if breakdown:
-            breakdown.setText("  |  ".join(f"{name}: {value}" for name, value in config.items()))
+            breakdown.setGeometry(20, 255, 610, 85)
+            breakdown.setWordWrap(True)
+            breakdown.setText(
+                "  |  ".join(f"{name}: {value}" for name, value in config.items() if value > 0)
+                or (
+                    "No colors in this recipe. Edit it before starting production."
+                    if selected
+                    else "Create a recipe to start production."
+                )
+            )
 
     def update_target(self):
         """Update the production screen's expected total."""
@@ -800,9 +876,19 @@ class HMI(QObject):
 
     def start_run(self):
         """Open a preview first; count only after the operator clears the ROI."""
+        if self.selected_recipe not in self.recipes or not any(
+            self.recipes[self.selected_recipe].values()
+        ):
+            QMessageBox.warning(
+                self.window,
+                "Recipe Required",
+                "Create or edit a recipe with at least one can before starting production.",
+            )
+            self.show("recipes")
+            return
         if not self.stop_camera():
             return
-        self.config = self.recipes[self.selected_recipe].copy()
+        self.config = self.recipes.get(self.selected_recipe, {}).copy()
         self.counts = dict.fromkeys(getattr(self, "config", {"Red": 0, "Green": 0, "Blue": 0}), 0)
         self.model_ready = self.box_started = self.running = False
         self._finishing = self._command_pending = False

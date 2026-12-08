@@ -285,7 +285,10 @@ class ColorSetupDialog(QDialog):
             model=hmi.model,
             vision_options=hmi.vision_options,
             engine_factory=CalibrationEngine,
-            recipe=hmi.config,
+            # Setup never counts boxes, but its shared pipeline needs a nonempty target.
+            recipe=hmi.config
+            if any(hmi.config.values())
+            else {display_name(hmi.registered_colors[0]): 1},
         )
         self.colors.activated.connect(
             lambda index: self.worker.calibrate(self.colors.itemData(index))

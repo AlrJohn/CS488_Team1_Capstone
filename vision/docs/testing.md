@@ -69,6 +69,10 @@ These are offscreen Windows Qt checks. Native Pi file-dialog behavior, touchscre
 
 The updated UI suite passed **36 tests**. New checks cover adding/removing draft colors, zero targets without deleting calibration, save/restart persistence, deleting an unused color, retaining old profiles and history, protecting saved-recipe dependencies and the last system color, cancellation, profile-write failure, and preserving draft quantities through calibration. The editor was also rendered offscreen to inspect its control spacing and contrast. Live Pi touchscreen operation remains a separate check.
 
+## Recipe editing and cascading color deletion
+
+The revised UI suite passes **41 tests**. New checks cover editing/cancelling/saving recipes, names-only selection and displayed details, visible management buttons, Station Recipe migration, deleting the last recipe and recreating one, confirmation text listing affected recipes, color removal across multiple recipes, disabled production for empty recipes, restart persistence, and failed writes preserving active settings. A rendered eight-color recipe confirms the quantities wrap beneath the names-only list. Physical Pi interaction still needs a station check.
+
 ## Controlled camera sequence
 
 1. Check complete label visibility across the intended movement, ROI, defect line and orientation. Start with an empty count area and carton.

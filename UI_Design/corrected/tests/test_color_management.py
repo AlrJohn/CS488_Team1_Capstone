@@ -97,16 +97,16 @@ def test_delete_unused_color_persists_and_preserves_history(
 
 
 def test_delete_cancel_in_use_and_disk_failure(color_hmi, monkeypatch):
-    """No cancellation, dependency rejection or failed save can alter active settings."""
+    """No cancellation or failed save can alter active settings."""
     hmi = color_hmi
     state = hmi.profile_state.read_bytes()
     old_path = hmi.color_path
     choose(monkeypatch, "Orange", confirm=False)
     hmi.delete_system_color()
     assert hmi.profile_state.read_bytes() == state
-    choose(monkeypatch, "Red")
+    choose(monkeypatch, "Red", confirm=False)
     hmi.delete_system_color()
-    assert "Station Recipe" in str(QMessageBox.warning.call_args)
+    assert "red" in hmi.registered_colors
     assert hmi.color_path == old_path
     choose(monkeypatch, "Orange")
     monkeypatch.setattr("profile_store.use_profile", Mock(side_effect=OSError("disk full")))
@@ -118,17 +118,13 @@ def test_delete_cancel_in_use_and_disk_failure(color_hmi, monkeypatch):
 
 
 def test_deletion_rejects_last_color_and_required_recipe(station, tmp_path):
-    """Never remove the final color or leave a positive saved target unregistered."""
+    """Keep one system color and reject unknown positive targets during recipe validation."""
     data = json.loads((station / "configs/colors.json").read_text())
     data["colors"] = {"red": data["colors"]["red"]}
     profile = tmp_path / "red.json"
     profile.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="at least one"):
         delete_color(profile, tmp_path / "state.json", "red", {})
-    with pytest.raises(ValueError, match="still required"):
-        delete_color(
-            station / "configs/colors.json", tmp_path / "state.json", "red", {"Test": {"Red": 1}}
-        )
     assert compatible_recipe({"Red": 1, "Orange": 0}, ("red",)) == {"Red": 1}
     with pytest.raises(ValueError):
         compatible_recipe({"Red": 1, "Orange": 2}, ("red",))
