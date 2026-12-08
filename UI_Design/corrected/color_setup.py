@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QComboBox,
+    QListView,
     QMessageBox,
 )
 from vision_runtime import VisionEngine
@@ -255,6 +256,23 @@ class ColorSetupDialog(QDialog):
         self.preview.setStyleSheet("background:#071724;color:white;")
         layout.addWidget(self.preview, 1)
         self.colors = QComboBox()
+        # Use a styled list rather than the desktop theme's native popup menu.
+        self.colors.setView(QListView(self.colors))
+        self.colors.setStyleSheet(
+            "QComboBox {background:#FFFFFF;color:#172B42;min-height:34px;"
+            "font-size:17px;padding-left:10px;border:1px solid #8CA3B8;}"
+            "QComboBox:disabled {background:#DCE6F0;color:#526D86;}"
+        )
+        self.colors.view().setStyleSheet(
+            "QListView {background:#FFFFFF;color:#172B42;"
+            "selection-background-color:#1765A8;selection-color:#FFFFFF;"
+            "border:1px solid #8CA3B8;font-size:17px;outline:0;}"
+            "QListView::item {background:#FFFFFF;color:#172B42;"
+            "min-height:36px;padding:4px 10px;}"
+            "QListView::item:selected {background:#1765A8;color:#FFFFFF;}"
+            "QListView::item:hover {background:#DCE6F0;color:#172B42;}"
+            "QListView::item:selected:hover {background:#1765A8;color:#FFFFFF;}"
+        )
         layout.addWidget(self.colors)
         self.progress = QLabel()
         self.progress.setWordWrap(True)
